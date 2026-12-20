@@ -2650,7 +2650,6 @@ function renderRail(){
     var hot = (st.key === hotKey && hotQ > 0);
     return '<button class="stn'+(m.length?"":" zero")+(hot?" hot":"")+'" data-f="'+st.key+'" aria-pressed="'+(S.filter===st.key)+'">'+
       (hot?'<span class="hotb" title="Busiest stage right now">\uD83D\uDD25</span>':'')+
-      '<span class="who">'+st.who+'</span>'+
       '<span class="name">'+st.name+'</span>'+
       '<span class="figs"><span class="n">'+m.length+'</span>'+
       '<span class="qty">'+(q?fmt(q)+" qty pending":"clear")+'</span></span></button>';
