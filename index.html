@@ -178,6 +178,15 @@
       "#smsLogin .hero-chips{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:14px}"+
       "#smsLogin .hero-chips span{font-size:10.5px;font-weight:600;letter-spacing:.05em;text-transform:uppercase;color:rgba(255,255,255,.7);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.16);border-radius:999px;padding:4px 10px}"+
       "@media (max-width:880px){#smsLogin .hero{display:none}#smsLogin .loginWrap{flex:1}}"+
+      "#smsLogin .hero::before{content:'';position:absolute;inset:0;background-image:radial-gradient(rgba(255,255,255,.07) 1px,transparent 1px);background-size:26px 26px;pointer-events:none}"+
+      "#smsLogin .hero-bg{position:absolute;inset:0;overflow:hidden;pointer-events:none}"+
+      "#smsLogin .hero-bg span{position:absolute;border-radius:50%;background:radial-gradient(circle at 32% 30%,rgba(255,255,255,.16),rgba(255,255,255,0) 70%);animation:smsFloat 20s ease-in-out infinite}"+
+      "#smsLogin .hero-bg span:nth-child(1){width:340px;height:340px;left:-70px;top:-50px}"+
+      "#smsLogin .hero-bg span:nth-child(2){width:210px;height:210px;right:9%;top:12%;animation-delay:-5s}"+
+      "#smsLogin .hero-bg span:nth-child(3){width:440px;height:440px;right:-140px;bottom:-150px;animation-delay:-10s}"+
+      "#smsLogin .hero-bg span:nth-child(4){width:150px;height:150px;left:20%;bottom:15%;animation-delay:-15s}"+
+      "@keyframes smsFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(8px,-24px)}}"+
+      "@media (prefers-reduced-motion:reduce){#smsLogin .hero-bg span{animation:none}}"+
       "#smsLogin .card{position:relative;background:#fff;border:1px solid #e4e8f0;border-radius:16px;padding:34px 30px 24px;width:362px;max-width:92vw;box-shadow:0 1px 2px rgba(19,25,34,.05),0 32px 70px -34px rgba(31,63,181,.45)}"+
       "#smsLogin .brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:20px}"+
       "#smsLogin .logo{width:66px;height:66px;border-radius:18px;background:#1F3FB5 var(--logo,none) center/38px 38px no-repeat;box-shadow:0 12px 26px -10px rgba(31,63,181,.6);margin-bottom:14px}"+
@@ -218,16 +227,12 @@
       box = document.createElement("div"); box.id = "smsLogin";
       box.innerHTML =
         '<div class="hero">'+
-          '<div class="hero-wm" id="qWm">Lean 5S</div>'+
+          '<div class="hero-bg" aria-hidden="true"><span></span><span></span><span></span><span></span></div>'+
           '<div class="hero-brand"><span class="hero-logo"></span> Dynamic Engineers</div>'+
           '<div class="hero-q">'+
-            '<div class="hero-tag" id="qTag">LEAN 5S</div>'+
-            '<div class="hero-text" id="qText">\u201CA place for everything, and everything in its place.\u201D</div>'+
+            '<div class="hero-text" id="qText">\u201CSystems scale; heroics don\u2019t.\u201D</div>'+
           '</div>'+
-          '<div>'+
-            '<div class="hero-chips"><span>Cashflow</span><span>Bottlenecks</span><span>Scale-up</span><span>Manufacturing</span><span>Lean 5S</span></div>'+
-            '<div class="hero-foot">Delivering Comfort — on time since 1958</div>'+
-          '</div>'+
+          '<div class="hero-foot">Delivering Comfort — on time since 1958</div>'+
         '</div>'+
         '<div class="loginWrap"><div class="card">'+
           '<div class="brand">'+
@@ -378,27 +383,37 @@
     var opts = ROLE_OPTS.map(function(r){ return '<option value="'+r.id+'">'+esc(r.name)+'</option>'; }).join("");
     var html =
       '<button class="x" id="smsX">&times;</button><h2>Manage users</h2>'+
-      '<div style="font-size:12px;color:#A3AEBD;margin-bottom:6px">Add a user</div>'+
+      '<div style="font-size:12px;color:#79838f;margin-bottom:6px">Add a user</div>'+
       '<label>Email</label><input id="nuEmail" type="email" autocapitalize="off" spellcheck="false">'+
       '<label>Name</label><input id="nuName" type="text">'+
       '<label>Temporary password</label><input id="nuPass" type="text">'+
       '<label>Role</label><select id="nuRole">'+opts+'</select>'+
+      '<div id="nuExpWrap" style="display:none">'+
+        '<label>View-only access until</label><input id="nuExpiry" type="datetime-local">'+
+        '<div style="font-size:11px;color:#79838f;margin-top:4px">Leave blank for no limit. After this time the viewer is signed out and cannot log back in.</div>'+
+      '</div>'+
       '<button class="btn" id="nuGo">Add user</button><div class="msg" id="nuMsg"></div>'+
-      '<div style="font-size:12px;color:#A3AEBD;margin:16px 0 2px">Existing users</div>'+
-      '<div id="nuList" style="font-size:12.5px;color:#C9D2DD">Loading…</div>';
+      '<div style="font-size:12px;color:#79838f;margin:18px 0 2px">Existing users</div>'+
+      '<div id="nuList" style="font-size:12.5px;color:#3a4454">Loading…</div>';
     openModal(html);
     el("smsX").addEventListener("click", closeModal);
+    function toggleExp(){ var w = el("nuExpWrap"); if(w) w.style.display = (el("nuRole").value === "viewer") ? "block" : "none"; }
+    el("nuRole").addEventListener("change", toggleExp); toggleExp();
     el("nuGo").addEventListener("click", function(){
       var email = (el("nuEmail").value || "").trim(), name = (el("nuName").value || "").trim(), pass = el("nuPass").value || "", role = el("nuRole").value;
       if(!email || !pass){ el("nuMsg").className = "msg err"; el("nuMsg").textContent = "Email and password are required."; return; }
+      var expires = "";
+      if(role === "viewer" && el("nuExpiry") && el("nuExpiry").value){ var t = new Date(el("nuExpiry").value).getTime(); if(t) expires = t; }
       el("nuGo").disabled = true; el("nuMsg").className = "msg"; el("nuMsg").textContent = "Adding…";
-      api({ action:"addUser", token:token, email:email, name:name || email, password:pass, role:role }).then(function(){
-        el("nuGo").disabled = false; el("nuMsg").textContent = "User added."; el("nuEmail").value = ""; el("nuName").value = ""; el("nuPass").value = "";
+      api({ action:"addUser", token:token, email:email, name:name || email, password:pass, role:role, expires:expires }).then(function(){
+        el("nuGo").disabled = false; el("nuMsg").textContent = "User added."; el("nuEmail").value = ""; el("nuName").value = ""; el("nuPass").value = ""; if(el("nuExpiry")) el("nuExpiry").value = "";
         loadUsers();
       }, function(e){ el("nuGo").disabled = false; el("nuMsg").className = "msg err"; el("nuMsg").textContent = e.message || "Failed."; });
     });
     loadUsers();
   }
+  function toLocalInput(ms){ if(!ms) return ""; var d = new Date(Number(ms)); if(isNaN(d.getTime())) return ""; var p = function(n){ return ("0"+n).slice(-2); }; return d.getFullYear()+"-"+p(d.getMonth()+1)+"-"+p(d.getDate())+"T"+p(d.getHours())+":"+p(d.getMinutes()); }
+  function fmtExp(ms){ var d = new Date(Number(ms)); if(isNaN(d.getTime())) return ""; return d.toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})+", "+d.toLocaleTimeString(undefined,{hour:"2-digit",minute:"2-digit"}); }
   function loadUsers(){
     var box = el("nuList"); if(!box) return;
     api({ action:"listUsers", token:token }).then(function(o){
@@ -406,24 +421,35 @@
       if(!u.length){ box.textContent = "No users yet."; return; }
       box.innerHTML = u.map(function(x){
         var self = String(x.email).toLowerCase() === String(me.email).toLowerCase();
+        var isViewer = x.role === "viewer";
         var sel = ROLE_OPTS.map(function(r){ return '<option value="'+r.id+'"'+(r.id===x.role?" selected":"")+'>'+esc(r.name.split(" \u2014 ")[0])+'</option>'; }).join("");
+        var expInfo = isViewer ? ' &middot; <span style="color:#8A5100">'+(x.expires ? "access until "+esc(fmtExp(x.expires)) : "no time limit")+'</span>' : '';
         return '<div class="row" style="display:block;padding:9px 0">'+
-          '<div><b>'+esc(x.name)+'</b> &middot; '+esc(x.email)+(self?' <span style="color:#8098F7">(you)</span>':'')+'</div>'+
+          '<div><b>'+esc(x.name)+'</b> &middot; '+esc(x.email)+(self?' <span style="color:#8098F7">(you)</span>':'')+expInfo+'</div>'+
           '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">'+
             '<select class="uRole" data-email="'+esc(x.email)+'"'+(self?' disabled':'')+' style="flex:1;min-width:130px">'+sel+'</select>'+
-            (self?'':'<button class="btn" data-save="'+esc(x.email)+'">Save role</button>')+
+            (self?'':'<button class="btn" data-save="'+esc(x.email)+'">Save</button>')+
             '<button class="btn ghost" data-pw="'+esc(x.email)+'">Reset pw</button>'+
             (self?'':'<button class="btn ghost" data-del="'+esc(x.email)+'">Remove</button>')+
           '</div>'+
+          ((!self && isViewer) ? '<div style="display:flex;gap:6px;align-items:center;margin-top:6px">'+
+            '<span style="font-size:11px;color:#79838f;white-space:nowrap">View-only until</span>'+
+            '<input class="uExp" data-email="'+esc(x.email)+'" type="datetime-local" value="'+toLocalInput(x.expires)+'" style="flex:1;min-width:150px">'+
+            '<button class="btn ghost" data-clrexp="'+esc(x.email)+'">No limit</button>'+
+          '</div>' : '')+
         '</div>';
       }).join("");
+      var clrs = box.querySelectorAll("[data-clrexp]"), j;
+      for(j=0;j<clrs.length;j++){ (function(b){ b.addEventListener("click", function(){ var e2=box.querySelector('.uExp[data-email="'+b.getAttribute("data-clrexp")+'"]'); if(e2) e2.value=""; }); })(clrs[j]); }
       var sels = box.querySelectorAll("[data-save]"), i;
       for(i=0;i<sels.length;i++){ (function(b){ b.addEventListener("click", function(){
         var email = b.getAttribute("data-save");
         var selEl = box.querySelector('.uRole[data-email="'+email+'"]');
         var role = selEl ? selEl.value : null; if(!role) return;
-        b.disabled = true; setMsg("Updating role…");
-        api({ action:"setRole", token:token, email:email, role:role }).then(function(){ b.disabled=false; setMsg("Role updated for "+email+"."); }, function(e){ b.disabled=false; setMsg(e.message||"Failed.", true); });
+        var expires = "";
+        if(role === "viewer"){ var expEl = box.querySelector('.uExp[data-email="'+email+'"]'); if(expEl && expEl.value){ var t = new Date(expEl.value).getTime(); if(t) expires = t; } }
+        b.disabled = true; setMsg("Saving…");
+        api({ action:"setRole", token:token, email:email, role:role, expires:expires }).then(function(){ setMsg("Saved for "+email+"."); loadUsers(); }, function(e){ b.disabled=false; setMsg(e.message||"Failed.", true); });
       }); })(sels[i]); }
       var pws = box.querySelectorAll("[data-pw]");
       for(i=0;i<pws.length;i++){ (function(b){ b.addEventListener("click", function(){
