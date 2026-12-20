@@ -233,10 +233,11 @@
       "#smsLogin.fest-cny .hero{background:radial-gradient(900px 520px at 12% 0%,#ffcf33 0%,rgba(255,207,51,0) 50%),linear-gradient(135deg,#8a0f1a 0%,#c1121f 100%)}"+
       "#smsLogin.fest-eid .hero{background:radial-gradient(900px 520px at 15% 0%,#2bb3a3 0%,rgba(43,179,163,0) 55%),linear-gradient(135deg,#0b5e5a 0%,#122a5e 100%)}"+
       "#smsLogin.fest-spring .hero{background:radial-gradient(700px 500px at 20% 10%,#ff9ecb 0%,rgba(255,158,203,0) 45%),radial-gradient(700px 500px at 80% 80%,#9be666 0%,rgba(155,230,102,0) 45%),linear-gradient(135deg,#6a1fb5 0%,#1f8f5f 100%)}"+
-      "#smsLogin .hero-prev{display:flex;align-items:center;gap:9px;margin-bottom:12px;position:relative;z-index:1}"+
-      "#smsLogin .hero-prev label{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.72)}"+
-      "#smsLogin .hero-prev select{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.32);border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer;max-width:230px}"+
-      "#smsLogin .hero-prev select option{color:#15223a}"+
+      "#smsLogin .hero-prev{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px;position:relative;z-index:1}"+
+      "#smsLogin .hero-prev .plabel{font-size:10px;font-weight:600;letter-spacing:.07em;text-transform:uppercase;color:rgba(255,255,255,.62)}"+
+      "#smsLogin .prevchip{background:rgba(255,255,255,.12);color:#fff;border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:5px 11px;font-size:11.5px;font-weight:600;cursor:pointer;font-family:'IBM Plex Sans',-apple-system,sans-serif;transition:background .12s}"+
+      "#smsLogin .prevchip:hover{background:rgba(255,255,255,.22)}"+
+      "#smsLogin .prevchip.on{background:#fff;color:#15223a;border-color:#fff}"+
       "#smsFestPill{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:8000;display:flex;align-items:center;gap:10px;color:#fff;border-radius:999px;padding:7px 9px 7px 16px;font:600 13px 'IBM Plex Sans',-apple-system,sans-serif;box-shadow:0 10px 26px -10px rgba(0,0,0,.5)}"+
       "#smsFestPill button{background:rgba(255,255,255,.26);color:#fff;border:0;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center}"+
       "#smsLogin .card{position:relative;background:#fff;border:1px solid #e4e8f0;border-radius:16px;padding:34px 30px 24px;width:362px;max-width:92vw;box-shadow:0 1px 2px rgba(19,25,34,.05),0 32px 70px -34px rgba(31,63,181,.45)}"+
@@ -287,7 +288,7 @@
             '<div class="hero-text" id="qText">\u201CSystems scale; heroics don\u2019t.\u201D</div>'+
           '</div>'+
           '<div>'+
-            '<div class="hero-prev"><label>\uD83C\uDFA8 Preview theme</label><select id="themePrev"></select></div>'+
+            '<div class="hero-prev" id="prevWrap"></div>'+
             '<div class="hero-foot">Delivering Comfort — on time since 1958</div>'+
           '</div>'+
         '</div>'+
@@ -313,18 +314,20 @@
         el("smsMsg").style.color = "#5a6472";
         el("smsMsg").textContent = "Ask Amitabha (owner) to reset your password from Account › Manage users.";
       });
-      var tp = el("themePrev");
-      if(tp){
+      var pw = el("prevWrap");
+      if(pw){
         var up = upcomingThemes(10);   /* only festivals within the next 10 days */
-        var po = '<option value="">Auto (today)</option><option value="off">Normal</option>';
-        up.forEach(function(u){
-          var dl = u.date.toLocaleDateString(undefined, { day:"numeric", month:"short" });
-          po += '<option value="'+u.id+'">'+THEMES[u.id].greet+' \u00B7 '+dl+'</option>';
-        });
-        tp.innerHTML = po;
-        /* No festival in the next 10 days -> nothing to preview, hide the picker. */
-        var wrap = tp.closest(".hero-prev"); if(wrap) wrap.style.display = up.length ? "flex" : "none";
-        tp.addEventListener("change", function(){ forcedTheme = this.value === "" ? null : this.value; applyFestive(); });
+        if(!up.length){ pw.style.display = "none"; }
+        else {
+          var html = '<span class="plabel">Coming up</span>';
+          up.forEach(function(u){
+            var dl = u.date.toLocaleDateString(undefined, { day:"numeric", month:"short" });
+            html += '<button type="button" class="prevchip" data-th="'+u.id+'">'+THEMES[u.id].greet+' \u00B7 '+dl+'</button>';
+          });
+          pw.innerHTML = html;
+          var chips = pw.querySelectorAll(".prevchip"), i;
+          for(i=0;i<chips.length;i++){ (function(btn){ btn.addEventListener("click", function(){ previewFor(btn.getAttribute("data-th")); }); })(chips[i]); }
+        }
       }
     }
     box.style.display = "flex";
@@ -372,6 +375,18 @@
 
   /* ---------- festive themes (auto by date; picker or ?theme=<id> to preview) ---------- */
   var forcedTheme = null;   /* set by the login preview picker */
+  var previewTimer = null;
+  /* Click a "coming up" chip to wear that theme for 1 minute, then revert. */
+  function previewFor(id){
+    forcedTheme = id; applyFestive();
+    var pw = el("prevWrap");
+    if(pw){ var cs = pw.querySelectorAll(".prevchip"); for(var j=0;j<cs.length;j++){ cs[j].classList.toggle("on", cs[j].getAttribute("data-th") === id); } }
+    if(previewTimer) clearTimeout(previewTimer);
+    previewTimer = setTimeout(function(){
+      forcedTheme = null; applyFestive();
+      var w = el("prevWrap"); if(w){ var c2 = w.querySelectorAll(".prevchip"); for(var k=0;k<c2.length;k++) c2[k].classList.remove("on"); }
+    }, 60000);
+  }
   var THEMES = {
     christmas:     { cls:"fest-christmas",    greet:"\uD83C\uDF84 Merry Christmas",                  particles:"snow" },
     newyear:       { cls:"fest-newyear",      greet:"\uD83C\uDF89 Happy New Year",                   particles:"confetti" },
