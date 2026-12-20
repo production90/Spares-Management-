@@ -329,10 +329,45 @@
     var box = el("nuList"); if(!box) return;
     api({ action:"listUsers", token:token }).then(function(o){
       var u = o.users || [];
+      if(!u.length){ box.textContent = "No users yet."; return; }
       box.innerHTML = u.map(function(x){
-        return '<div class="row"><span>'+esc(x.name)+' &middot; '+esc(x.email)+' <span style="color:#79838F">('+esc(x.role)+(x.disabled?", disabled":"")+')</span></span></div>';
-      }).join("") || "No users yet.";
+        var self = String(x.email).toLowerCase() === String(me.email).toLowerCase();
+        var sel = ROLE_OPTS.map(function(r){ return '<option value="'+r.id+'"'+(r.id===x.role?" selected":"")+'>'+esc(r.name.split(" \u2014 ")[0])+'</option>'; }).join("");
+        return '<div class="row" style="display:block;padding:9px 0">'+
+          '<div><b>'+esc(x.name)+'</b> &middot; '+esc(x.email)+(self?' <span style="color:#8098F7">(you)</span>':'')+'</div>'+
+          '<div style="display:flex;gap:6px;align-items:center;margin-top:6px;flex-wrap:wrap">'+
+            '<select class="uRole" data-email="'+esc(x.email)+'"'+(self?' disabled':'')+' style="flex:1;min-width:130px">'+sel+'</select>'+
+            (self?'':'<button class="btn" data-save="'+esc(x.email)+'">Save role</button>')+
+            '<button class="btn ghost" data-pw="'+esc(x.email)+'">Reset pw</button>'+
+            (self?'':'<button class="btn ghost" data-del="'+esc(x.email)+'">Remove</button>')+
+          '</div>'+
+        '</div>';
+      }).join("");
+      var sels = box.querySelectorAll("[data-save]"), i;
+      for(i=0;i<sels.length;i++){ (function(b){ b.addEventListener("click", function(){
+        var email = b.getAttribute("data-save");
+        var selEl = box.querySelector('.uRole[data-email="'+email+'"]');
+        var role = selEl ? selEl.value : null; if(!role) return;
+        b.disabled = true; setMsg("Updating role…");
+        api({ action:"setRole", token:token, email:email, role:role }).then(function(){ b.disabled=false; setMsg("Role updated for "+email+"."); }, function(e){ b.disabled=false; setMsg(e.message||"Failed.", true); });
+      }); })(sels[i]); }
+      var pws = box.querySelectorAll("[data-pw]");
+      for(i=0;i<pws.length;i++){ (function(b){ b.addEventListener("click", function(){
+        var email = b.getAttribute("data-pw");
+        var np = prompt("New temporary password for "+email+":"); if(!np) return;
+        if(np.length < 6){ setMsg("Use at least 6 characters.", true); return; }
+        b.disabled = true; setMsg("Resetting password…");
+        api({ action:"setPassword", token:token, email:email, password:np }).then(function(){ b.disabled=false; setMsg("Password reset for "+email+"."); }, function(e){ b.disabled=false; setMsg(e.message||"Failed.", true); });
+      }); })(pws[i]); }
+      var dels = box.querySelectorAll("[data-del]");
+      for(i=0;i<dels.length;i++){ (function(b){ b.addEventListener("click", function(){
+        var email = b.getAttribute("data-del");
+        if(!confirm("Remove "+email+"? They will lose access.")) return;
+        b.disabled = true; setMsg("Removing…");
+        api({ action:"removeUser", token:token, email:email }).then(function(){ setMsg("Removed "+email+"."); loadUsers(); }, function(e){ b.disabled=false; setMsg(e.message||"Failed.", true); });
+      }); })(dels[i]); }
     }, function(e){ box.textContent = e.message || "Could not load users."; });
+    function setMsg(t, err){ var m = el("nuMsg"); if(m){ m.className = "msg" + (err?" err":""); m.textContent = t; } }
   }
 
   /* ---------- claude shim + boot ---------- */
