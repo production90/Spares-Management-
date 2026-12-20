@@ -208,6 +208,23 @@
       "#smsLogin .hero-bg span:nth-child(4){width:150px;height:150px;left:20%;bottom:15%;animation-delay:-15s}"+
       "@keyframes smsFloat{0%,100%{transform:translate(0,0)}50%{transform:translate(8px,-24px)}}"+
       "@media (prefers-reduced-motion:reduce){#smsLogin .hero-bg span{animation:none}}"+
+      "#smsLogin .hero-greet{display:none}"+
+      "#smsLogin.fest .hero-greet{display:inline-flex;align-items:center;gap:8px;font-family:'Archivo',sans-serif;font-weight:700;font-size:15px;color:#fff;background:rgba(255,255,255,.15);border:1px solid rgba(255,255,255,.3);border-radius:999px;padding:7px 15px;margin-bottom:16px;position:relative;z-index:1}"+
+      "#smsLogin .fest-layer{position:absolute;inset:0;overflow:hidden;pointer-events:none;z-index:0}"+
+      "#smsLogin .fest-layer i{position:absolute;top:-12%;display:block;opacity:.92;animation:festFall linear infinite}"+
+      "@keyframes festFall{0%{transform:translateY(-12%) translateX(0) rotate(0deg)}100%{transform:translateY(120vh) translateX(26px) rotate(320deg)}}"+
+      "#smsLogin .fl-snow{width:9px;height:9px;border-radius:50%;background:rgba(255,255,255,.92);box-shadow:0 0 6px rgba(255,255,255,.55)}"+
+      "#smsLogin .fl-conf{width:8px;height:13px;border-radius:2px}"+
+      "@media (prefers-reduced-motion:reduce){#smsLogin .fest-layer i{animation:none;display:none}}"+
+      "#smsLogin.fest-christmas .hero{background:radial-gradient(900px 520px at 12% 0%,#1f9d5f 0%,rgba(31,157,95,0) 55%),linear-gradient(135deg,#0e5c37 0%,#7b1420 100%)}"+
+      "#smsLogin.fest-newyear .hero{background:radial-gradient(900px 520px at 15% 0%,#4836a0 0%,rgba(72,54,160,0) 55%),linear-gradient(135deg,#0b1030 0%,#241a52 100%)}"+
+      "#smsLogin.fest-health .hero{background:radial-gradient(900px 520px at 12% 0%,#23b07a 0%,rgba(35,176,122,0) 55%),linear-gradient(135deg,#0d7a4e 0%,#0b5e7a 100%)}"+
+      "#smsLogin.fest-labour .hero{background:radial-gradient(900px 520px at 12% 0%,#c7781a 0%,rgba(199,120,26,0) 55%),linear-gradient(135deg,#8a4b00 0%,#2a2f45 100%)}"+
+      "#smsLogin.fest-republic .hero,#smsLogin.fest-independence .hero{background:radial-gradient(900px 520px at 12% 0%,#ff9933 0%,rgba(255,153,51,0) 48%),linear-gradient(135deg,#7a3d00 0%,#0e5c37 100%)}"+
+      "#smsLogin.fest-women .hero{background:radial-gradient(900px 520px at 15% 0%,#b83a86 0%,rgba(184,58,134,0) 55%),linear-gradient(135deg,#7a1452 0%,#2a1a5e 100%)}"+
+      "#smsLogin.fest-gandhi .hero{background:linear-gradient(135deg,#7a3d00 0%,#0e5c37 100%)}"+
+      "#smsLogin.fest-holi .hero{background:radial-gradient(700px 500px at 20% 10%,#ff5fa2 0%,rgba(255,95,162,0) 45%),radial-gradient(700px 500px at 80% 80%,#5ac8ff 0%,rgba(90,200,255,0) 45%),linear-gradient(135deg,#6a1fb5 0%,#1f5fb5 100%)}"+
+      "#smsLogin.fest-diwali .hero{background:radial-gradient(900px 520px at 12% 0%,#ffb020 0%,rgba(255,176,32,0) 52%),linear-gradient(135deg,#7a2d00 0%,#3a1a5e 100%)}"+
       "#smsLogin .card{position:relative;background:#fff;border:1px solid #e4e8f0;border-radius:16px;padding:34px 30px 24px;width:362px;max-width:92vw;box-shadow:0 1px 2px rgba(19,25,34,.05),0 32px 70px -34px rgba(31,63,181,.45)}"+
       "#smsLogin .brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:20px}"+
       "#smsLogin .logo{width:66px;height:66px;border-radius:18px;background:#1F3FB5 var(--logo,none) center/38px 38px no-repeat;box-shadow:0 12px 26px -10px rgba(31,63,181,.6);margin-bottom:14px}"+
@@ -249,8 +266,10 @@
       box.innerHTML =
         '<div class="hero">'+
           '<div class="hero-bg" aria-hidden="true"><span></span><span></span><span></span><span></span></div>'+
+          '<div class="fest-layer" id="festLayer" aria-hidden="true"></div>'+
           '<div class="hero-brand"><span class="hero-logo"></span> Dynamic Engineers</div>'+
           '<div class="hero-q">'+
+            '<div class="hero-greet" id="heroGreet"></div>'+
             '<div class="hero-text" id="qText">\u201CSystems scale; heroics don\u2019t.\u201D</div>'+
           '</div>'+
           '<div class="hero-foot">Delivering Comfort — on time since 1958</div>'+
@@ -282,6 +301,7 @@
     box.style.display = "flex";
     if(msg){ el("smsMsg").style.color = "#AF2318"; el("smsMsg").textContent = msg; }
     startQuotes();
+    applyFestive();
     var em = el("smsEmail"); if(em) em.focus();
   }
   function hideLogin(){ var b = el("smsLogin"); if(b) b.style.display = "none"; stopQuotes(); }
@@ -320,6 +340,66 @@
     quoteTimer = setInterval(show, 5500);
   }
   function stopQuotes(){ if(quoteTimer){ clearInterval(quoteTimer); quoteTimer = null; } }
+
+  /* ---------- festive themes (auto by date; ?theme=<id> to preview) ---------- */
+  var THEMES = {
+    christmas:    { cls:"fest-christmas",    greet:"\uD83C\uDF84 Merry Christmas",            particles:"snow" },
+    newyear:      { cls:"fest-newyear",      greet:"\uD83C\uDF89 Happy New Year",             particles:"confetti" },
+    republic:     { cls:"fest-republic",     greet:"\uD83C\uDDEE\uD83C\uDDF3 Happy Republic Day",     particles:"confetti" },
+    independence: { cls:"fest-independence", greet:"\uD83C\uDDEE\uD83C\uDDF3 Happy Independence Day",  particles:"confetti" },
+    health:       { cls:"fest-health",       greet:"\uD83D\uDC9A World Health Day",            particles:"none" },
+    labour:       { cls:"fest-labour",       greet:"\uD83D\uDEE0\uFE0F Happy Labour Day",      particles:"none" },
+    women:        { cls:"fest-women",        greet:"\uD83D\uDC9C Happy Women's Day",           particles:"confetti" },
+    gandhi:       { cls:"fest-gandhi",       greet:"\uD83D\uDD4A\uFE0F Gandhi Jayanti",        particles:"none" },
+    diwali:       { cls:"fest-diwali",       greet:"\uD83E\uDE94 Happy Diwali",                particles:"confetti" },
+    holi:         { cls:"fest-holi",         greet:"\uD83C\uDF08 Happy Holi",                  particles:"confetti" }
+  };
+  var FEST_CLASSES = ["fest","fest-christmas","fest-newyear","fest-republic","fest-independence","fest-health","fest-labour","fest-women","fest-gandhi","fest-diwali","fest-holi"];
+  function festiveTheme(){
+    try { var q = new URLSearchParams(location.search).get("theme"); if(q){ return q==="off" ? null : (THEMES[q] || null); } } catch(e){}
+    var d = new Date();
+    var md = ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2);
+    var ymd = d.getFullYear() + "-" + md;
+    /* lunar festivals need a per-year date; a few are listed, add more as needed */
+    var lunar = { "2026-11-08":"diwali", "2027-10-29":"diwali", "2026-03-04":"holi", "2027-03-23":"holi" };
+    if(lunar[ymd]) return THEMES[lunar[ymd]];
+    if(md >= "12-24" && md <= "12-26") return THEMES.christmas;
+    if(md === "12-31" || md === "01-01") return THEMES.newyear;
+    if(md === "01-26") return THEMES.republic;
+    if(md === "08-15") return THEMES.independence;
+    if(md === "04-07") return THEMES.health;
+    if(md === "05-01") return THEMES.labour;
+    if(md === "03-08") return THEMES.women;
+    if(md === "10-02") return THEMES.gandhi;
+    return null;
+  }
+  function spawnParticles(type){
+    var layer = el("festLayer"); if(!layer) return; layer.innerHTML = "";
+    if(!type || type === "none") return;
+    var cols = ["#ffd24a","#ff6b6b","#4ad6a0","#5aa0ff","#ff9f43","#c77dff","#fff"];
+    for(var k=0;k<28;k++){
+      var i = document.createElement("i");
+      var size = 6 + Math.random()*8;
+      i.className = (type === "snow") ? "fl-snow" : "fl-conf";
+      if(type !== "snow") i.style.background = cols[k % cols.length];
+      i.style.left = (Math.random()*100) + "%";
+      i.style.width = size + "px";
+      if(type === "snow") i.style.height = size + "px";
+      i.style.animationDuration = (7 + Math.random()*9) + "s";
+      i.style.animationDelay = (-Math.random()*12) + "s";
+      layer.appendChild(i);
+    }
+  }
+  function applyFestive(){
+    var box = el("smsLogin"); if(!box) return;
+    FEST_CLASSES.forEach(function(c){ box.classList.remove(c); });
+    var greet = el("heroGreet"); if(greet) greet.textContent = "";
+    var layer = el("festLayer"); if(layer) layer.innerHTML = "";
+    var th = festiveTheme(); if(!th) return;
+    box.classList.add("fest"); box.classList.add(th.cls);
+    if(greet) greet.textContent = th.greet;
+    spawnParticles(th.particles);
+  }
   function doLogin(){
     var email = (el("smsEmail").value || "").trim();
     var pass = el("smsPass").value || "";
@@ -863,6 +943,10 @@ table.mx td.mxbar b{background:#184f95; margin-top:2px}
 .stn[data-f="rework"]{--stn:#C62828}
 .stn[data-f="clearance"]{--stn:#0E7490}
 .stn[data-f="closed"]{--stn:#0D7A4E}
+.stn.hot::after{content:""; position:absolute; inset:-1px; border-radius:9px; box-shadow:0 0 0 2px var(--stn); opacity:0; animation:stnGlow 2.2s ease-in-out infinite; pointer-events:none}
+@keyframes stnGlow{0%,100%{opacity:0} 50%{opacity:.5}}
+.stn .hotb{position:absolute; top:7px; right:9px; font-size:13px; line-height:1; filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
+@media (prefers-reduced-motion:reduce){.stn.hot::after{animation:none}}
 .conn{flex:none; width:26px; align-self:center; height:1px; background:var(--line); position:relative}
 .conn::after{content:""; position:absolute; right:0; top:-3px; border-left:6px solid var(--line); border-top:3.5px solid transparent; border-bottom:3.5px solid transparent}
 .fork{display:flex; flex-direction:column; gap:6px; flex:1.15; position:relative; padding-left:12px}
@@ -2449,10 +2533,17 @@ function railQty(st, list){
 function renderRail(){
   var list = busView();
   var out = "";
+  /* The busiest in-progress stage (most qty waiting) gets a live "hotspot"
+     marker — a friendly nudge to where the floor should push next. The final
+     Despatched tally is a scoreboard, not a queue, so it never counts. */
+  var hotKey = null, hotQ = 0;
+  RAIL.forEach(function(st){ if(st.key === "closed") return; var q = railQty(st, list); if(q > hotQ){ hotQ = q; hotKey = st.key; } });
   function chip(st){
     var m = list.filter(st.match);
     var q = railQty(st, list);
-    return '<button class="stn'+(m.length?"":" zero")+'" data-f="'+st.key+'" aria-pressed="'+(S.filter===st.key)+'">'+
+    var hot = (st.key === hotKey && hotQ > 0);
+    return '<button class="stn'+(m.length?"":" zero")+(hot?" hot":"")+'" data-f="'+st.key+'" aria-pressed="'+(S.filter===st.key)+'">'+
+      (hot?'<span class="hotb" title="Busiest stage right now">\uD83D\uDD25</span>':'')+
       '<span class="who">'+st.who+'</span>'+
       '<span class="name">'+st.name+'</span>'+
       '<span class="figs"><span class="n">'+m.length+'</span>'+
