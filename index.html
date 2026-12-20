@@ -105,7 +105,10 @@
     if(polling) return; polling = true;
     (function loop(){
       if(!token){ polling = false; return; }
-      api({ action:"ping", token:token }).then(function(o){ if(o.rev !== lastRev) return pull(); }).catch(function(){}).then(function(){ setTimeout(loop, 5000); });
+      api({ action:"ping", token:token }).then(function(o){
+        if(me && typeof o.expires !== "undefined" && String(o.expires) !== String(me.expires || "")){ me.expires = o.expires; saveSess(); armExpiry(); }
+        if(o.rev !== lastRev) return pull();
+      }).catch(function(){}).then(function(){ setTimeout(loop, 5000); });
     })();
   }
 
@@ -126,7 +129,24 @@
   /* ---------- session ---------- */
   function saveSess(){ try { localStorage.setItem(SESS_KEY, JSON.stringify({ token:token, me:me })); } catch(e){} }
   function clearSess(){ try { localStorage.removeItem(SESS_KEY); } catch(e){} }
-  function onAuthLost(){ token = null; me = null; clearSess(); showLogin("Your session has expired. Please sign in again."); }
+
+  /* Precise view-only expiry: close the session exactly at the deadline. */
+  var expiryTimer = null;
+  function clearExpiry(){ if(expiryTimer){ clearTimeout(expiryTimer); expiryTimer = null; } }
+  function armExpiry(){
+    clearExpiry();
+    if(me && me.role === "viewer" && me.expires){
+      var ms = Number(me.expires) - Date.now();
+      if(ms <= 0){ onAuthLost(); return; }
+      expiryTimer = setTimeout(onAuthLost, Math.min(ms, 2147483647));
+    }
+  }
+  function onAuthLost(){
+    var msg = (me && me.role === "viewer")
+      ? "Your view-only access has ended. Please ask the owner to renew it."
+      : "Your session has ended. Please sign in again.";
+    token = null; me = null; clearSess(); clearExpiry(); showLogin(msg);
+  }
 
   function afterSignedIn(){
     saveSess();
@@ -138,6 +158,7 @@
       startPoll();
       mountAccountBar();
       applyRoleSoon();
+      armExpiry();
     }, function(e){
       showLogin("Signed in, but could not load data: " + (e.message || "network error"));
     });
@@ -305,7 +326,7 @@
     if(!email || !pass){ el("smsMsg").textContent = "Enter your email and password."; return; }
     el("smsGo").disabled = true; el("smsMsg").style.color = "#5a6472"; el("smsMsg").textContent = "Signing in…";
     api({ action:"login", email:email, password:pass }).then(function(o){
-      token = o.token; me = { email:o.email, name:o.name, role:o.role, level:o.level }; lastRev = o.rev;
+      token = o.token; me = { email:o.email, name:o.name, role:o.role, level:o.level, expires:o.expires || "" }; lastRev = o.rev;
       el("smsGo").disabled = false; el("smsPass").value = "";
       afterSignedIn();
     }, function(e){
