@@ -315,9 +315,15 @@
       });
       var tp = el("themePrev");
       if(tp){
+        var up = upcomingThemes(10);   /* only festivals within the next 10 days */
         var po = '<option value="">Auto (today)</option><option value="off">Normal</option>';
-        Object.keys(THEMES).forEach(function(k){ po += '<option value="'+k+'">'+THEMES[k].greet+'</option>'; });
+        up.forEach(function(u){
+          var dl = u.date.toLocaleDateString(undefined, { day:"numeric", month:"short" });
+          po += '<option value="'+u.id+'">'+THEMES[u.id].greet+' \u00B7 '+dl+'</option>';
+        });
         tp.innerHTML = po;
+        /* No festival in the next 10 days -> nothing to preview, hide the picker. */
+        var wrap = tp.closest(".hero-prev"); if(wrap) wrap.style.display = up.length ? "flex" : "none";
         tp.addEventListener("change", function(){ forcedTheme = this.value === "" ? null : this.value; applyFestive(); });
       }
     }
@@ -395,35 +401,49 @@
     usindependence:{ cls:"fest-newyear",      greet:"\uD83C\uDF86 Happy 4th of July",                particles:"confetti" }
   };
   var FEST_CLASSES = ["fest","fest-christmas","fest-newyear","fest-republic","fest-independence","fest-health","fest-labour","fest-women","fest-gandhi","fest-diwali","fest-holi","fest-valentine","fest-stpatrick","fest-spring","fest-peace","fest-halloween","fest-cny","fest-eid"];
+  /* Moon/movable festivals — per-year dates (approximate; refine as needed). */
+  var MOVABLE = {
+    "2026-02-17":"cny",  "2027-02-06":"cny",
+    "2026-03-04":"holi", "2027-03-22":"holi",
+    "2026-03-20":"eid",  "2027-03-10":"eid",      /* Eid al-Fitr */
+    "2026-05-27":"eid",  "2027-05-16":"eid",      /* Eid al-Adha */
+    "2026-04-05":"easter","2027-03-28":"easter",
+    "2026-05-31":"vesak","2027-05-20":"vesak",
+    "2026-11-08":"diwali","2027-10-29":"diwali",
+    "2026-11-26":"thanksgiving","2027-11-25":"thanksgiving"
+  };
+  /* Fixed-date world occasions. */
+  var FIXED = {
+    "01-01":"newyear", "01-26":"republic", "02-14":"valentine", "03-08":"women",
+    "03-17":"stpatrick", "03-20":"nowruz", "04-07":"health", "04-22":"earth",
+    "05-01":"labour", "06-05":"environment", "06-21":"yoga", "06-28":"pride",
+    "07-04":"usindependence", "08-15":"independence", "09-21":"peace",
+    "10-02":"gandhi", "10-31":"halloween", "12-10":"humanrights", "12-31":"newyear"
+  };
+  function themeIdForDate(d){
+    var md = ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2);
+    var ymd = d.getFullYear() + "-" + md;
+    if(md >= "12-24" && md <= "12-26") return "christmas";
+    if(MOVABLE[ymd]) return MOVABLE[ymd];
+    if(FIXED[md]) return FIXED[md];
+    return null;
+  }
+  /* Festivals starting within the next `days` days (today included), in order —
+     this is all the preview picker offers, so it only ever shows what's coming. */
+  function upcomingThemes(days){
+    var out = [], seen = {}, base = new Date(); base.setHours(0,0,0,0);
+    for(var k=0; k<=days; k++){
+      var d = new Date(base.getTime() + k*86400000);
+      var id = themeIdForDate(d);
+      if(id && !seen[id]){ seen[id] = true; out.push({ id:id, date:new Date(d) }); }
+    }
+    return out;
+  }
   function festiveTheme(){
     if(forcedTheme !== null) return forcedTheme === "off" ? null : (THEMES[forcedTheme] || null);
     try { var q = new URLSearchParams(location.search).get("theme"); if(q){ return q==="off" ? null : (THEMES[q] || null); } } catch(e){}
-    var d = new Date();
-    var md = ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2);
-    var ymd = d.getFullYear() + "-" + md;
-    if(md >= "12-24" && md <= "12-26") return THEMES.christmas;
-    /* Moon/movable festivals — per-year dates (approximate; refine as needed). */
-    var movable = {
-      "2026-02-17":"cny",  "2027-02-06":"cny",
-      "2026-03-04":"holi", "2027-03-22":"holi",
-      "2026-03-20":"eid",  "2027-03-10":"eid",      /* Eid al-Fitr */
-      "2026-05-27":"eid",  "2027-05-16":"eid",      /* Eid al-Adha */
-      "2026-04-05":"easter","2027-03-28":"easter",
-      "2026-05-31":"vesak","2027-05-20":"vesak",
-      "2026-11-08":"diwali","2027-10-29":"diwali",
-      "2026-11-26":"thanksgiving","2027-11-25":"thanksgiving"
-    };
-    if(movable[ymd]) return THEMES[movable[ymd]];
-    /* Fixed-date world occasions. */
-    var fixed = {
-      "01-01":"newyear", "01-26":"republic", "02-14":"valentine", "03-08":"women",
-      "03-17":"stpatrick", "03-20":"nowruz", "04-07":"health", "04-22":"earth",
-      "05-01":"labour", "06-05":"environment", "06-21":"yoga", "06-28":"pride",
-      "07-04":"usindependence", "08-15":"independence", "09-21":"peace",
-      "10-02":"gandhi", "10-31":"halloween", "12-10":"humanrights", "12-31":"newyear"
-    };
-    if(fixed[md]) return THEMES[fixed[md]];
-    return null;
+    var id = themeIdForDate(new Date());
+    return id ? THEMES[id] : null;
   }
   function spawnParticles(type){
     var layer = el("festLayer"); if(!layer) return; layer.innerHTML = "";
