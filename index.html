@@ -24,24 +24,37 @@
 (function(){
   if (window.claude && typeof window.claude.use === "function") return; /* real runtime present */
 
-  var LS_KEY = "depl_sms_db_v1";
-  function loadStore(){ try { return JSON.parse(localStorage.getItem(LS_KEY) || "{}") || {}; } catch(e){ return {}; } }
-  function saveStore(s){ try { localStorage.setItem(LS_KEY, JSON.stringify(s)); } catch(e){ try{ console.warn("SMS: could not save (storage full or blocked)"); }catch(_){} } }
+  /* ====================================================================
+     DEPL SMS — Google Sheets backend + login (self-hosted)
+     Data lives in a private Google Sheet reached through an Apps Script
+     web app. Every action requires a signed-in user; the owner adds users
+     from inside the app. Nothing is public.
+     ==================================================================== */
+  var WEBAPP_URL = "https://script.google.com/macros/s/AKfycbwtQGOBP_sKh2-FhPL3H4jBgyhvyE_9od6pnZnZdL5mjUzu3K0USV3YkRHvEiIettMN/exec";
+  var SESS_KEY = "depl_sms_sess_v1";
+
+  var store = {}, token = null, me = null, lastRev = -1;
+  var docSubs = [], colSubs = [], dbGiven = false;
+  var resolveDb; var dbReady = new Promise(function(r){ resolveDb = r; });
+
   function clone(o){ try { return JSON.parse(JSON.stringify(o)); } catch(e){ return o; } }
-
-  var store = loadStore();
-  /* On a single site there is no sign-in, so whoever opens the page gets full
-     (owner) control. Seeding this marker doc is what grants it. */
-  if (!store["level/owner"]) { store["level/owner"] = { seeded:true }; saveStore(store); }
-
-  var docSubs = [], colSubs = [];
   function parentCollection(p){ var i = p.lastIndexOf("/"); return i < 0 ? "" : p.slice(0, i); }
   function colDocs(colPath){
     var out = [], pre = colPath + "/";
     for (var k in store){ if (store.hasOwnProperty(k) && k.indexOf(pre) === 0 && k.slice(pre.length).indexOf("/") < 0) out.push({ id:k.slice(pre.length), path:k }); }
     return out;
   }
-  function docSnap(path){ return { exists: store.hasOwnProperty(path), data:function(){ return clone(store[path] || {}); } }; }
+  function levelExists(path){
+    if(!me) return false;
+    if(path === "level/owner")  return me.level === "owner";
+    if(path === "level/editor") return me.level === "owner" || me.level === "admin";
+    return store.hasOwnProperty(path);
+  }
+  function docSnap(path){
+    if(path === "level/owner" || path === "level/editor")
+      return { exists: levelExists(path), data:function(){ return {}; } };
+    return { exists: store.hasOwnProperty(path), data:function(){ return clone(store[path] || {}); } };
+  }
   function colSnap(colPath){ return { docs: colDocs(colPath).map(function(d){ return { id:d.id, data:function(){ return clone(store[d.path] || {}); } }; }) }; }
   function fire(fn, arg){ setTimeout(function(){ try { fn(arg); } catch(e){} }, 0); }
   function notify(docPath){
@@ -49,36 +62,51 @@
     docSubs.forEach(function(s){ if (s.path === docPath) fire(s.cb, docSnap(docPath)); });
     colSubs.forEach(function(s){ if (s.path === col) fire(s.cb, colSnap(s.path)); });
   }
-  function writeDoc(path, val){ store[path] = clone(val); saveStore(store); notify(path); }
-  function updateDoc(path, val){ store[path] = Object.assign(clone(store[path] || {}), clone(val)); saveStore(store); notify(path); }
-  function deleteDoc(path){ delete store[path]; saveStore(store); notify(path); }
+  function notifyAll(){
+    docSubs.forEach(function(s){ fire(s.cb, docSnap(s.path)); });
+    colSubs.forEach(function(s){ fire(s.cb, colSnap(s.path)); });
+  }
 
+  function api(payload){
+    return fetch(WEBAPP_URL, { method:"POST", headers:{ "Content-Type":"text/plain;charset=utf-8" }, body: JSON.stringify(payload) })
+      .then(function(r){ return r.text(); })
+      .then(function(t){
+        var o; try { o = JSON.parse(t); } catch(e){ throw { code:"bad_response", message:"The server sent an unreadable reply. Check the web-app URL and that it is deployed for \"Anyone\"." }; }
+        if(!o.ok){ if(o.code === "unauthorized"){ onAuthLost(); } throw { code:o.code || "error", message:o.error || "Request failed" }; }
+        return o;
+      });
+  }
+
+  function writeLocal(path, body){ store[path] = clone(body); notify(path); }
   function docHandle(path){
     return {
       get:        function(){ return Promise.resolve(docSnap(path)); },
-      set:        function(v){ writeDoc(path, v); return Promise.resolve(); },
-      update:     function(v){ updateDoc(path, v); return Promise.resolve(); },
-      "delete":   function(){ deleteDoc(path); return Promise.resolve(); },
+      set:        function(v){ writeLocal(path, v); return api({ action:"set", token:token, path:path, body:v }).then(function(o){ lastRev = o.rev; }, function(e){ return pull().then(function(){ throw e; }); }); },
+      update:     function(v){ var m = Object.assign(clone(store[path] || {}), clone(v)); return docHandle(path).set(m); },
+      "delete":   function(){ delete store[path]; notify(path); return api({ action:"del", token:token, path:path }).then(function(o){ lastRev = o.rev; }, function(e){ return pull().then(function(){ throw e; }); }); },
       onSnapshot: function(cb){ var s = { path:path, cb:cb }; docSubs.push(s); fire(cb, docSnap(path)); return function(){ docSubs = docSubs.filter(function(x){ return x !== s; }); }; }
     };
   }
   function colHandle(path){
     return {
       get:        function(){ return Promise.resolve(colSnap(path)); },
-      add:        function(v){ var id = "id" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); writeDoc(path + "/" + id, v); return Promise.resolve({ id:id }); },
+      add:        function(v){ var id = "id" + Date.now().toString(36) + Math.random().toString(36).slice(2, 8); return docHandle(path + "/" + id).set(v).then(function(){ return { id:id }; }); },
       doc:        function(id){ return docHandle(path + "/" + id); },
       onSnapshot: function(cb){ var s = { path:path, cb:cb }; colSubs.push(s); fire(cb, colSnap(path)); return function(){ colSubs = colSubs.filter(function(x){ return x !== s; }); }; }
     };
   }
   var db = { doc: function(p){ return docHandle(p); }, collection: function(p){ return colHandle(p); } };
 
-  /* Two tabs of the same site stay in step: when one writes, the other refreshes. */
-  window.addEventListener("storage", function(e){
-    if (e.key !== LS_KEY) return;
-    store = loadStore();
-    docSubs.forEach(function(s){ fire(s.cb, docSnap(s.path)); });
-    colSubs.forEach(function(s){ fire(s.cb, colSnap(s.path)); });
-  });
+  function applyDocs(docs){ var next = {}; (docs || []).forEach(function(d){ var b; try { b = JSON.parse(d.body); } catch(e){ b = {}; } next[d.path] = b; }); store = next; }
+  function pull(){ return api({ action:"sync", token:token }).then(function(o){ applyDocs(o.docs); lastRev = o.rev; notifyAll(); }); }
+  var polling = false;
+  function startPoll(){
+    if(polling) return; polling = true;
+    (function loop(){
+      if(!token){ polling = false; return; }
+      api({ action:"ping", token:token }).then(function(o){ if(o.rev !== lastRev) return pull(); }).catch(function(){}).then(function(){ setTimeout(loop, 5000); });
+    })();
+  }
 
   var downloads = {
     save: function(opts){
@@ -94,12 +122,237 @@
     }
   };
 
-  /* sample (Claude AI) and mcp (Gmail / Google Drive) are claude.ai-only, so
-     they resolve null here. The app already handles their absence: file / text
-     import falls back to its own column reader, image reading asks you to type
-     the lines, and the mail buttons copy the note for you to send yourself. */
+  /* ---------- session ---------- */
+  function saveSess(){ try { localStorage.setItem(SESS_KEY, JSON.stringify({ token:token, me:me })); } catch(e){} }
+  function clearSess(){ try { localStorage.removeItem(SESS_KEY); } catch(e){} }
+  function onAuthLost(){ token = null; me = null; clearSess(); showLogin("Your session has expired. Please sign in again."); }
+
+  function afterSignedIn(){
+    saveSess();
+    pull().then(function(){
+      hideLogin();
+      if(!dbGiven){ dbGiven = true; resolveDb(db); }   /* first time: hand db to the app */
+      else { notifyAll(); }
+      try { localStorage.setItem("depl.role", me.role); } catch(e){}
+      startPoll();
+      mountAccountBar();
+      applyRoleSoon();
+    }, function(e){
+      showLogin("Signed in, but could not load data: " + (e.message || "network error"));
+    });
+  }
+
+  /* Push the signed-in user's role into the app's Acting-as picker. */
+  function applyRoleSoon(){
+    var tries = 0;
+    var iv = setInterval(function(){
+      tries++;
+      var sel = document.getElementById("roleSel");
+      if(sel && sel.options && sel.options.length){
+        var has = false, i;
+        for(i=0;i<sel.options.length;i++){ if(sel.options[i].value === me.role){ has = true; break; } }
+        if(has){ sel.value = me.role; sel.dispatchEvent(new Event("change", { bubbles:true })); }
+        if(me.level !== "owner"){ sel.disabled = true; sel.title = "You are signed in as " + me.name; }
+        clearInterval(iv);
+      }
+      if(tries > 40) clearInterval(iv);
+    }, 150);
+  }
+
+  /* ---------- UI: styles ---------- */
+  function injectCss(){
+    if(document.getElementById("smsAuthCss")) return;
+    var s = document.createElement("style"); s.id = "smsAuthCss";
+    s.textContent =
+      "#smsLogin{position:fixed;inset:0;z-index:99999;background:#0D1117;display:flex;align-items:center;justify-content:center;font:14px -apple-system,BlinkMacSystemFont,sans-serif;color:#E3E9F1}"+
+      "#smsLogin .card{background:#151B24;border:1px solid #28313D;border-radius:12px;padding:28px 26px;width:330px;max-width:92vw;box-shadow:0 20px 60px -20px rgba(0,0,0,.7)}"+
+      "#smsLogin h1{font-size:17px;margin:0 0 2px}#smsLogin .sub{font-size:12px;color:#A3AEBD;margin:0 0 18px}"+
+      "#smsLogin label{display:block;font-size:11px;letter-spacing:.04em;text-transform:uppercase;color:#A3AEBD;margin:12px 0 5px}"+
+      "#smsLogin input{width:100%;box-sizing:border-box;padding:10px 11px;border-radius:7px;border:1px solid #28313D;background:#0D1117;color:#E3E9F1;font-size:14px}"+
+      "#smsLogin button{width:100%;margin-top:18px;padding:11px;border:0;border-radius:7px;background:#5878F7;color:#fff;font-size:14px;font-weight:600;cursor:pointer}"+
+      "#smsLogin button:disabled{opacity:.6;cursor:default}"+
+      "#smsLogin .msg{min-height:16px;margin-top:12px;font-size:12.5px;color:#F2867C}"+
+      "#smsLogin .lnk{display:inline-block;margin-top:14px;font-size:12px;color:#8098F7;cursor:pointer;background:none;border:0;width:auto;padding:0}"+
+      "#smsLogin .foot{margin-top:16px;font-size:11px;color:#79838F;text-align:center}"+
+      "#smsAcct{position:fixed;left:10px;bottom:10px;z-index:9000;font:12px -apple-system,sans-serif}"+
+      "#smsAcct .tag{background:rgba(21,27,36,.92);color:#E3E9F1;border:1px solid #28313D;border-radius:999px;padding:6px 12px;cursor:pointer;box-shadow:0 6px 20px -10px rgba(0,0,0,.6)}"+
+      "#smsModal{position:fixed;inset:0;z-index:99998;background:rgba(5,8,12,.55);display:flex;align-items:center;justify-content:center}"+
+      "#smsModal .m{background:#151B24;color:#E3E9F1;border:1px solid #28313D;border-radius:12px;padding:22px;width:440px;max-width:94vw;max-height:86vh;overflow:auto;font:13px -apple-system,sans-serif}"+
+      "#smsModal h2{font-size:15px;margin:0 0 14px}#smsModal label{display:block;font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:#A3AEBD;margin:10px 0 4px}"+
+      "#smsModal input,#smsModal select{width:100%;box-sizing:border-box;padding:8px 10px;border-radius:6px;border:1px solid #28313D;background:#0D1117;color:#E3E9F1;font-size:13px}"+
+      "#smsModal .btn{margin-top:14px;padding:9px 14px;border:0;border-radius:6px;background:#5878F7;color:#fff;font-weight:600;cursor:pointer}"+
+      "#smsModal .btn.ghost{background:#222B36;color:#C9D2DD}#smsModal .row{display:flex;gap:8px;align-items:center;justify-content:space-between;padding:7px 0;border-top:1px solid #202832}"+
+      "#smsModal .msg{min-height:16px;margin-top:10px;font-size:12px;color:#8bd3ad}#smsModal .msg.err{color:#F2867C}"+
+      "#smsModal .x{float:right;cursor:pointer;color:#79838F;background:none;border:0;font-size:18px}";
+    document.head.appendChild(s);
+  }
+
+  /* ---------- UI: login ---------- */
+  function el(id){ return document.getElementById(id); }
+  function showLogin(msg){
+    injectCss();
+    var box = el("smsLogin");
+    if(!box){
+      box = document.createElement("div"); box.id = "smsLogin";
+      box.innerHTML =
+        '<div class="card">'+
+          '<h1>Spare Management System</h1>'+
+          '<p class="sub">Dynamic Engineers Pvt Ltd — sign in</p>'+
+          '<label for="smsEmail">Email</label>'+
+          '<input id="smsEmail" type="email" autocomplete="username" autocapitalize="off" spellcheck="false">'+
+          '<label for="smsPass">Password</label>'+
+          '<input id="smsPass" type="password" autocomplete="current-password">'+
+          '<button id="smsGo">Sign in</button>'+
+          '<div class="msg" id="smsMsg"></div>'+
+          '<button class="lnk" id="smsForgot">Forgot / change password?</button>'+
+          '<div class="foot">Access is limited to users your administrator has added.</div>'+
+        '</div>';
+      document.body.appendChild(box);
+      el("smsGo").addEventListener("click", doLogin);
+      el("smsPass").addEventListener("keydown", function(e){ if(e.key === "Enter") doLogin(); });
+      el("smsEmail").addEventListener("keydown", function(e){ if(e.key === "Enter") el("smsPass").focus(); });
+      el("smsForgot").addEventListener("click", function(){
+        el("smsMsg").style.color = "#A3AEBD";
+        el("smsMsg").textContent = "Ask Amitabha (owner) to reset your password from Account › Manage users.";
+      });
+    }
+    box.style.display = "flex";
+    if(msg){ el("smsMsg").style.color = "#F2867C"; el("smsMsg").textContent = msg; }
+    var em = el("smsEmail"); if(em) em.focus();
+  }
+  function hideLogin(){ var b = el("smsLogin"); if(b) b.style.display = "none"; }
+  function doLogin(){
+    var email = (el("smsEmail").value || "").trim();
+    var pass = el("smsPass").value || "";
+    if(!email || !pass){ el("smsMsg").textContent = "Enter your email and password."; return; }
+    el("smsGo").disabled = true; el("smsMsg").style.color = "#A3AEBD"; el("smsMsg").textContent = "Signing in…";
+    api({ action:"login", email:email, password:pass }).then(function(o){
+      token = o.token; me = { email:o.email, name:o.name, role:o.role, level:o.level }; lastRev = o.rev;
+      el("smsGo").disabled = false; el("smsPass").value = "";
+      afterSignedIn();
+    }, function(e){
+      el("smsGo").disabled = false; el("smsMsg").style.color = "#F2867C";
+      el("smsMsg").textContent = e.message || "Sign in failed.";
+    });
+  }
+
+  /* ---------- UI: account bar + modal ---------- */
+  function mountAccountBar(){
+    injectCss();
+    var bar = el("smsAcct");
+    if(!bar){ bar = document.createElement("div"); bar.id = "smsAcct"; document.body.appendChild(bar); }
+    bar.innerHTML = '<span class="tag" id="smsAcctBtn"></span>';
+    el("smsAcctBtn").textContent = "\uD83D\uDC64 " + me.name + (me.level === "owner" ? " (Owner)" : "") + "  \u25BE";
+    el("smsAcctBtn").addEventListener("click", openAccount);
+  }
+  function closeModal(){ var m = el("smsModal"); if(m) m.remove(); }
+  function openModal(html){
+    injectCss(); closeModal();
+    var m = document.createElement("div"); m.id = "smsModal";
+    m.innerHTML = '<div class="m">' + html + '</div>';
+    document.body.appendChild(m);
+    m.addEventListener("click", function(e){ if(e.target === m) closeModal(); });
+    return m;
+  }
+  function esc(s){ return String(s == null ? "" : s).replace(/[&<>"]/g, function(c){ return ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;" })[c]; }); }
+
+  function openAccount(){
+    var owner = me.level === "owner";
+    var html =
+      '<button class="x" onclick="void 0" id="smsX">&times;</button>'+
+      '<h2>Account</h2>'+
+      '<div style="font-size:12.5px;color:#A3AEBD;margin-bottom:12px">Signed in as <b style="color:#E3E9F1">'+esc(me.name)+'</b> &middot; '+esc(me.email)+' &middot; '+esc(me.level)+'</div>'+
+      '<button class="btn ghost" id="smsChgPw">Change my password</button> '+
+      (owner ? '<button class="btn" id="smsUsers">Manage users</button>' : '')+
+      '<div class="row" style="border-top:0"><span></span><button class="btn ghost" id="smsOut">Sign out</button></div>';
+    openModal(html);
+    el("smsX").addEventListener("click", closeModal);
+    el("smsOut").addEventListener("click", function(){ token = null; me = null; clearSess(); location.reload(); });
+    el("smsChgPw").addEventListener("click", changeOwnPw);
+    if(owner) el("smsUsers").addEventListener("click", manageUsers);
+  }
+
+  function changeOwnPw(){
+    var html =
+      '<button class="x" id="smsX">&times;</button><h2>Change my password</h2>'+
+      '<label>New password</label><input id="pw1" type="password">'+
+      '<label>Repeat new password</label><input id="pw2" type="password">'+
+      '<button class="btn" id="pwGo">Update</button><div class="msg" id="pwMsg"></div>';
+    openModal(html);
+    el("smsX").addEventListener("click", closeModal);
+    el("pwGo").addEventListener("click", function(){
+      var a = el("pw1").value, b = el("pw2").value;
+      if(!a || a.length < 6){ el("pwMsg").className = "msg err"; el("pwMsg").textContent = "Use at least 6 characters."; return; }
+      if(a !== b){ el("pwMsg").className = "msg err"; el("pwMsg").textContent = "The two passwords do not match."; return; }
+      el("pwGo").disabled = true; el("pwMsg").className = "msg"; el("pwMsg").textContent = "Updating…";
+      api({ action:"setPassword", token:token, password:a }).then(function(){
+        el("pwMsg").textContent = "Password updated."; setTimeout(closeModal, 900);
+      }, function(e){ el("pwGo").disabled = false; el("pwMsg").className = "msg err"; el("pwMsg").textContent = e.message || "Failed."; });
+    });
+  }
+
+  var ROLE_OPTS = [
+    { id:"kabita",   name:"Kabita Das — raises indents, clears dispatch" },
+    { id:"amitabha", name:"Amitabha Dey — owner, approves & releases" },
+    { id:"souvik",   name:"Souvik Hazra — assembly build" },
+    { id:"dipu",     name:"Dipu Das — issues, packs, calls dispatch" },
+    { id:"ranadeep", name:"Ranadeep Das — pre-dispatch inspection" },
+    { id:"viewer",   name:"Viewer — read only" }
+  ];
+  function manageUsers(){
+    var opts = ROLE_OPTS.map(function(r){ return '<option value="'+r.id+'">'+esc(r.name)+'</option>'; }).join("");
+    var html =
+      '<button class="x" id="smsX">&times;</button><h2>Manage users</h2>'+
+      '<div style="font-size:12px;color:#A3AEBD;margin-bottom:6px">Add a user</div>'+
+      '<label>Email</label><input id="nuEmail" type="email" autocapitalize="off" spellcheck="false">'+
+      '<label>Name</label><input id="nuName" type="text">'+
+      '<label>Temporary password</label><input id="nuPass" type="text">'+
+      '<label>Role</label><select id="nuRole">'+opts+'</select>'+
+      '<button class="btn" id="nuGo">Add user</button><div class="msg" id="nuMsg"></div>'+
+      '<div style="font-size:12px;color:#A3AEBD;margin:16px 0 2px">Existing users</div>'+
+      '<div id="nuList" style="font-size:12.5px;color:#C9D2DD">Loading…</div>';
+    openModal(html);
+    el("smsX").addEventListener("click", closeModal);
+    el("nuGo").addEventListener("click", function(){
+      var email = (el("nuEmail").value || "").trim(), name = (el("nuName").value || "").trim(), pass = el("nuPass").value || "", role = el("nuRole").value;
+      if(!email || !pass){ el("nuMsg").className = "msg err"; el("nuMsg").textContent = "Email and password are required."; return; }
+      el("nuGo").disabled = true; el("nuMsg").className = "msg"; el("nuMsg").textContent = "Adding…";
+      api({ action:"addUser", token:token, email:email, name:name || email, password:pass, role:role }).then(function(){
+        el("nuGo").disabled = false; el("nuMsg").textContent = "User added."; el("nuEmail").value = ""; el("nuName").value = ""; el("nuPass").value = "";
+        loadUsers();
+      }, function(e){ el("nuGo").disabled = false; el("nuMsg").className = "msg err"; el("nuMsg").textContent = e.message || "Failed."; });
+    });
+    loadUsers();
+  }
+  function loadUsers(){
+    var box = el("nuList"); if(!box) return;
+    api({ action:"listUsers", token:token }).then(function(o){
+      var u = o.users || [];
+      box.innerHTML = u.map(function(x){
+        return '<div class="row"><span>'+esc(x.name)+' &middot; '+esc(x.email)+' <span style="color:#79838F">('+esc(x.role)+(x.disabled?", disabled":"")+')</span></span></div>';
+      }).join("") || "No users yet.";
+    }, function(e){ box.textContent = e.message || "Could not load users."; });
+  }
+
+  /* ---------- claude shim + boot ---------- */
   var NS = { db: db, downloads: downloads };
-  window.claude = { use: function(name){ return Promise.resolve(NS.hasOwnProperty(name) ? NS[name] : null); } };
+  window.claude = { use: function(name){
+    if(name === "db") return dbReady;
+    return Promise.resolve(NS.hasOwnProperty(name) ? NS[name] : null);
+  } };
+
+  /* Resume a saved session, else show the login screen. */
+  (function boot(){
+    injectCss();
+    var sess = null; try { sess = JSON.parse(localStorage.getItem(SESS_KEY) || "null"); } catch(e){}
+    if(sess && sess.token && sess.me){
+      token = sess.token; me = sess.me;
+      showLogin("Resuming your session…");
+      afterSignedIn();
+    } else {
+      showLogin("");
+    }
+  })();
 })();
 </script>
 <style>
