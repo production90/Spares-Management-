@@ -1774,7 +1774,7 @@ table.kpitab tfoot td{font-weight:600; border-top:1px solid var(--line); border-
     <button class="linkbtn" id="exportAllBtn">Export master sheet</button>
     <button class="linkbtn" id="syncSheetBtn" hidden title="Refresh the live Google Sheet copy now">Sync to Sheet</button>
     <div class="whoami">
-      <span class="eyebrow">Acting as</span>
+      <span class="eyebrow" id="actingLbl">Acting as</span>
       <select id="roleSel" aria-label="Acting as"></select>
       <span class="pill neutral" id="levelTag" hidden></span>
       <span class="dot" id="conn" title="Shared store"></span>
@@ -6302,6 +6302,11 @@ function renderRoles(){
     return '<option value="'+r.id+'"'+(S.role===r.id?" selected":"")+'>'+h(nm)+'</option>';
   }).join("");
   el("roleSel").disabled = (allowed.length < 2);
+  /* The "Acting as" switcher is Admin-only. Every other role is fixed to the
+     seat assigned in user management and never sees the switcher. */
+  var adminSeat = isOwner();
+  el("roleSel").style.display = adminSeat ? "" : "none";
+  if(el("actingLbl")) el("actingLbl").style.display = adminSeat ? "" : "none";
   /* Gate Archive / Team & e-mail / Export to the two desk roles, and strip
      every print/export/download control from a read-only Viewer. */
   document.body.classList.toggle("role-desk", S.role === "kabita" || S.role === "amitabha");
