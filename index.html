@@ -395,6 +395,19 @@
   /* The "Sync to Google Sheet" button drives a claude.ai Google Drive
      connector that does not exist off claude.ai, so it is hidden here. */
   #syncSheetBtn{ display:none !important; }
+
+  /* ---- Role-based access (set by renderRoles via body classes) ----
+     Archive, Team & e-mail and Export master sheet are limited to the
+     Customer Relationship Manager and the Planning & Production Head.
+     A read-only Viewer cannot print, export or download anything. */
+  body:not(.role-desk) #archBtn,
+  body:not(.role-desk) #teamBtn,
+  body:not(.role-desk) #exportAllBtn{ display:none !important; }
+  body.role-viewer [id$="Print"],
+  body.role-viewer [data-print],
+  body.role-viewer [data-act="csv"],
+  body.role-viewer [data-act="copy_tsv"],
+  body.role-viewer #exportAllBtn{ display:none !important; }
 </style>
 
 <style>
@@ -5888,6 +5901,11 @@ function renderRoles(){
     return '<option value="'+r.id+'"'+(S.role===r.id?" selected":"")+'>'+h(r.name)+'</option>';
   }).join("");
   el("roleSel").disabled = (allowed.length < 2);
+  /* Gate Archive / Team & e-mail / Export to the two desk roles, and strip
+     every print/export/download control from a read-only Viewer. */
+  document.body.classList.toggle("role-desk", S.role === "kabita" || S.role === "amitabha");
+  document.body.classList.toggle("role-viewer", S.role === "viewer" || S.level === "interact");
+
   var lv = el("levelTag");
   if(lv){
     /* Show the current role's designation (its function), not the permission
