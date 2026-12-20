@@ -5890,10 +5890,12 @@ function renderRoles(){
   el("roleSel").disabled = (allowed.length < 2);
   var lv = el("levelTag");
   if(lv){
-    lv.textContent = S.level === "owner" ? "Owner"
-                   : S.level === "admin" ? "Can edit"
-                   : S.level === "interact" ? "Read only" : "";
-    lv.hidden = !S.level;
+    /* Show the current role's designation (its function), not the permission
+       level. The level is still conveyed by the pill colour. */
+    var curRole = ROLES.filter(function(r){ return r.id === S.role; })[0];
+    lv.textContent = curRole ? curRole.title : "";
+    lv.hidden = !S.level || !curRole;
+    lv.title = S.level === "owner" ? "Owner access" : S.level === "admin" ? "Can edit" : "Read only";
     lv.className = "pill " + (S.level === "owner" ? "blue" : S.level === "admin" ? "green" : "neutral");
   }
 }
@@ -7331,6 +7333,7 @@ renderRoles();
 el("roleSel").addEventListener("change", function(){
   S.role = this.value; localStorage.setItem("depl.role", S.role);
   S.armedDelInd = null; S.armedDel = null; S.armedMail = null;
+  renderRoles();   /* keep the designation pill in step with the chosen role */
   render();
 });
 
