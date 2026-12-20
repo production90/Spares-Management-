@@ -159,6 +159,7 @@
       mountAccountBar();
       applyRoleSoon();
       armExpiry();
+      applyAppFestive();
     }, function(e){
       showLogin("Signed in, but could not load data: " + (e.message || "network error"));
     });
@@ -232,6 +233,12 @@
       "#smsLogin.fest-cny .hero{background:radial-gradient(900px 520px at 12% 0%,#ffcf33 0%,rgba(255,207,51,0) 50%),linear-gradient(135deg,#8a0f1a 0%,#c1121f 100%)}"+
       "#smsLogin.fest-eid .hero{background:radial-gradient(900px 520px at 15% 0%,#2bb3a3 0%,rgba(43,179,163,0) 55%),linear-gradient(135deg,#0b5e5a 0%,#122a5e 100%)}"+
       "#smsLogin.fest-spring .hero{background:radial-gradient(700px 500px at 20% 10%,#ff9ecb 0%,rgba(255,158,203,0) 45%),radial-gradient(700px 500px at 80% 80%,#9be666 0%,rgba(155,230,102,0) 45%),linear-gradient(135deg,#6a1fb5 0%,#1f8f5f 100%)}"+
+      "#smsLogin .hero-prev{display:flex;align-items:center;gap:9px;margin-bottom:12px;position:relative;z-index:1}"+
+      "#smsLogin .hero-prev label{font-size:10.5px;font-weight:600;letter-spacing:.06em;text-transform:uppercase;color:rgba(255,255,255,.72)}"+
+      "#smsLogin .hero-prev select{background:rgba(255,255,255,.14);color:#fff;border:1px solid rgba(255,255,255,.32);border-radius:8px;padding:6px 10px;font-size:12.5px;cursor:pointer;max-width:230px}"+
+      "#smsLogin .hero-prev select option{color:#15223a}"+
+      "#smsFestPill{position:fixed;top:10px;left:50%;transform:translateX(-50%);z-index:8000;display:flex;align-items:center;gap:10px;color:#fff;border-radius:999px;padding:7px 9px 7px 16px;font:600 13px 'IBM Plex Sans',-apple-system,sans-serif;box-shadow:0 10px 26px -10px rgba(0,0,0,.5)}"+
+      "#smsFestPill button{background:rgba(255,255,255,.26);color:#fff;border:0;width:20px;height:20px;border-radius:50%;cursor:pointer;font-size:14px;line-height:1;display:flex;align-items:center;justify-content:center}"+
       "#smsLogin .card{position:relative;background:#fff;border:1px solid #e4e8f0;border-radius:16px;padding:34px 30px 24px;width:362px;max-width:92vw;box-shadow:0 1px 2px rgba(19,25,34,.05),0 32px 70px -34px rgba(31,63,181,.45)}"+
       "#smsLogin .brand{display:flex;flex-direction:column;align-items:center;text-align:center;margin-bottom:20px}"+
       "#smsLogin .logo{width:66px;height:66px;border-radius:18px;background:#1F3FB5 var(--logo,none) center/38px 38px no-repeat;box-shadow:0 12px 26px -10px rgba(31,63,181,.6);margin-bottom:14px}"+
@@ -279,7 +286,10 @@
             '<div class="hero-greet" id="heroGreet"></div>'+
             '<div class="hero-text" id="qText">\u201CSystems scale; heroics don\u2019t.\u201D</div>'+
           '</div>'+
-          '<div class="hero-foot">Delivering Comfort — on time since 1958</div>'+
+          '<div>'+
+            '<div class="hero-prev"><label>\uD83C\uDFA8 Preview theme</label><select id="themePrev"></select></div>'+
+            '<div class="hero-foot">Delivering Comfort — on time since 1958</div>'+
+          '</div>'+
         '</div>'+
         '<div class="loginWrap"><div class="card">'+
           '<div class="brand">'+
@@ -303,6 +313,13 @@
         el("smsMsg").style.color = "#5a6472";
         el("smsMsg").textContent = "Ask Amitabha (owner) to reset your password from Account › Manage users.";
       });
+      var tp = el("themePrev");
+      if(tp){
+        var po = '<option value="">Auto (today)</option><option value="off">Normal</option>';
+        Object.keys(THEMES).forEach(function(k){ po += '<option value="'+k+'">'+THEMES[k].greet+'</option>'; });
+        tp.innerHTML = po;
+        tp.addEventListener("change", function(){ forcedTheme = this.value === "" ? null : this.value; applyFestive(); });
+      }
     }
     box.style.display = "flex";
     if(msg){ el("smsMsg").style.color = "#AF2318"; el("smsMsg").textContent = msg; }
@@ -347,7 +364,8 @@
   }
   function stopQuotes(){ if(quoteTimer){ clearInterval(quoteTimer); quoteTimer = null; } }
 
-  /* ---------- festive themes (auto by date; ?theme=<id> to preview) ---------- */
+  /* ---------- festive themes (auto by date; picker or ?theme=<id> to preview) ---------- */
+  var forcedTheme = null;   /* set by the login preview picker */
   var THEMES = {
     christmas:     { cls:"fest-christmas",    greet:"\uD83C\uDF84 Merry Christmas",                  particles:"snow" },
     newyear:       { cls:"fest-newyear",      greet:"\uD83C\uDF89 Happy New Year",                   particles:"confetti" },
@@ -378,6 +396,7 @@
   };
   var FEST_CLASSES = ["fest","fest-christmas","fest-newyear","fest-republic","fest-independence","fest-health","fest-labour","fest-women","fest-gandhi","fest-diwali","fest-holi","fest-valentine","fest-stpatrick","fest-spring","fest-peace","fest-halloween","fest-cny","fest-eid"];
   function festiveTheme(){
+    if(forcedTheme !== null) return forcedTheme === "off" ? null : (THEMES[forcedTheme] || null);
     try { var q = new URLSearchParams(location.search).get("theme"); if(q){ return q==="off" ? null : (THEMES[q] || null); } } catch(e){}
     var d = new Date();
     var md = ("0"+(d.getMonth()+1)).slice(-2) + "-" + ("0"+d.getDate()).slice(-2);
@@ -432,6 +451,25 @@
     box.classList.add("fest"); box.classList.add(th.cls);
     if(greet) greet.textContent = th.greet;
     spawnParticles(th.particles);
+  }
+
+  /* After login, carry the festive theme into the app as a dismissible pill. */
+  var BARCOL = {
+    "fest-christmas":"#0e5c37","fest-newyear":"#241a52","fest-republic":"#b5651d","fest-independence":"#b5651d",
+    "fest-health":"#0d7a4e","fest-labour":"#8a4b00","fest-women":"#9b1b5a","fest-gandhi":"#7a3d00",
+    "fest-diwali":"#9a3b00","fest-holi":"#6a1fb5","fest-valentine":"#c2185b","fest-stpatrick":"#14532d",
+    "fest-spring":"#6a1fb5","fest-peace":"#17408b","fest-halloween":"#7a3300","fest-cny":"#c1121f","fest-eid":"#0b5e5a"
+  };
+  function applyAppFestive(){
+    var th = festiveTheme();
+    var ex = el("smsFestPill");
+    if(!th){ if(ex) ex.remove(); return; }
+    try { if(sessionStorage.getItem("smsFestX") === th.cls){ if(ex) ex.remove(); return; } } catch(e){}
+    if(!ex){ ex = document.createElement("div"); ex.id = "smsFestPill"; document.body.appendChild(ex); }
+    ex.style.background = BARCOL[th.cls] || "#1F3FB5";
+    ex.innerHTML = '<span></span><button type="button" aria-label="Dismiss">\u00D7</button>';
+    ex.firstChild.textContent = th.greet + " — Dynamic Engineers";
+    ex.lastChild.addEventListener("click", function(){ try { sessionStorage.setItem("smsFestX", th.cls); } catch(e){} ex.remove(); });
   }
   function doLogin(){
     var email = (el("smsEmail").value || "").trim();
