@@ -625,6 +625,13 @@
     var box = el("nuList"); if(!box) return;
     api({ action:"listUsers", token:token }).then(function(o){
       var u = o.users || [];
+      /* Keep the app's displayed names/emails in step with user management:
+         each operational role shows the name of the user assigned to it. */
+      try {
+        var team = {};
+        u.forEach(function(x){ if(x.role && x.role !== "viewer") team[x.role] = { name:x.name || x.email, email:(/@/.test(x.email || "") ? x.email : "") }; });
+        if(Object.keys(team).length) db.doc("config/team").update(team);
+      } catch(e){}
       if(!u.length){ box.textContent = "No users yet."; return; }
       box.innerHTML = u.map(function(x){
         var self = String(x.email).toLowerCase() === String(me.email).toLowerCase();
@@ -6289,7 +6296,10 @@ function renderRoles(){
     return true;
   });
   el("roleSel").innerHTML = allowed.map(function(r){
-    return '<option value="'+r.id+'"'+(S.role===r.id?" selected":"")+'>'+h(r.name)+'</option>';
+    /* Name comes from the team/user records, not a hardcoded constant, so
+       the post stays fixed while the assigned person's name follows. */
+    var nm = personName(r.id); if(nm === r.id) nm = r.name;
+    return '<option value="'+r.id+'"'+(S.role===r.id?" selected":"")+'>'+h(nm)+'</option>';
   }).join("");
   el("roleSel").disabled = (allowed.length < 2);
   /* Gate Archive / Team & e-mail / Export to the two desk roles, and strip
@@ -6319,6 +6329,7 @@ function subscribe(){
     if(snap.exists){
       var t = snap.data() || {};
       Object.keys(DEFAULT_TEAM).forEach(function(k){ if(t[k]) S.team[k] = {name:t[k].name||DEFAULT_TEAM[k].name, email:t[k].email||""}; });
+      renderRoles();   /* names changed -> refresh the acting-as dropdown */
       render();
     }
   }, function(){});
@@ -7242,7 +7253,7 @@ function openTeam(){
       var p = S.team[k]||DEFAULT_TEAM[k];
       var role = ROLES.filter(function(r){return r.id===k;})[0];
       return '<div style="display:grid;grid-template-columns:1fr 1.4fr;gap:10px;align-items:end">'+
-        '<label class="fld"><span>'+h(role?role.name.split(" ")[0]:k)+'</span>'+
+        '<label class="fld"><span>'+h(role?role.title:k)+'</span>'+
           '<input data-tn="'+k+'" value="'+h(p.name)+'"></label>'+
         '<label class="fld"><span>e-mail</span>'+
           '<input data-te="'+k+'" type="email" value="'+h(p.email)+'" placeholder="name@example.com"></label></div>';
