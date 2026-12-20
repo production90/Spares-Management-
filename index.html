@@ -580,7 +580,7 @@
 
   var ROLE_OPTS = [
     { id:"kabita",   name:"Customer Relationship Manager — raises indents, clears dispatch" },
-    { id:"amitabha", name:"Planning & Production Head — owner, approves & releases" },
+    { id:"amitabha", name:"Admin — owner, approves & releases" },
     { id:"souvik",   name:"Assistant Planning Head — assembly build" },
     { id:"dipu",     name:"Inventory Head — issues, packs, calls dispatch" },
     { id:"ranadeep", name:"Pre-Dispatch Inspection Head — pre-dispatch inspection" },
@@ -1053,6 +1053,55 @@ table.mx td.mxbar b{background:#184f95; margin-top:2px}
 @keyframes stnGlow{0%,100%{opacity:0} 50%{opacity:.5}}
 .stn .hotb{position:absolute; top:7px; right:9px; font-size:13px; line-height:1; filter:drop-shadow(0 1px 1px rgba(0,0,0,.2))}
 @media (prefers-reduced-motion:reduce){.stn.hot::after{animation:none}}
+
+/* ---------- global search (admin) ---------- */
+.gswrap{position:relative; display:inline-block}
+.gsearch{width:190px; padding:6px 12px; border:1px solid var(--line); border-radius:999px; font-size:12.5px; background:var(--surface); color:var(--ink); font-family:Archivo,sans-serif; outline:none}
+.gsearch:focus{border-color:var(--accent); box-shadow:0 0 0 3px var(--accent-soft)}
+.gsres{position:absolute; top:calc(100% + 6px); left:0; width:350px; max-width:80vw; max-height:360px; overflow:auto; background:var(--surface); border:1px solid var(--line); border-radius:10px; box-shadow:var(--shadow); z-index:60; padding:4px}
+.gsres button{display:block; width:100%; text-align:left; background:none; border:0; border-radius:7px; padding:8px 10px; cursor:pointer; color:var(--ink)}
+.gsres button:hover{background:var(--surface-2)}
+.gsres .gsno{font-family:"IBM Plex Mono",monospace; font-weight:600; font-size:12.5px}
+.gsres .gsmeta{color:var(--ink-3); font-size:11px; margin-top:2px}
+.gsres .gsempty{padding:12px; color:var(--ink-3); font-size:12.5px}
+
+/* ---------- admin dashboard ---------- */
+.dash{display:flex; flex-direction:column; gap:18px}
+.dash h3{font-family:Archivo,sans-serif; font-size:13px; font-weight:700; margin:0; letter-spacing:-.01em}
+.dash .card{background:var(--surface); border:1px solid var(--line); border-radius:12px; padding:16px 18px; box-shadow:0 1px 2px rgba(19,25,34,.05)}
+.dash .score{display:grid; grid-template-columns:repeat(auto-fit,minmax(145px,1fr)); gap:12px; margin-top:12px}
+.dash .score .s{background:var(--surface-2); border:1px solid var(--line-2); border-radius:10px; padding:12px 14px}
+.dash .score .s .lb2{font-size:10px; font-weight:600; letter-spacing:.07em; text-transform:uppercase; color:var(--ink-3)}
+.dash .score .s .vl{font-family:"IBM Plex Mono",monospace; font-size:25px; font-weight:700; line-height:1.1; margin-top:3px}
+.dash .tgt-row{display:flex; align-items:center; gap:9px; flex-wrap:wrap; margin-top:4px}
+.dash .tgt-row input{width:130px; padding:7px 10px; border:1px solid var(--line); border-radius:8px; font-size:13px; background:var(--surface); color:var(--ink)}
+.dash .pbar{height:14px; border-radius:7px; background:var(--surface-3); overflow:hidden; margin-top:12px}
+.dash .pbar i{display:block; height:100%; border-radius:7px; background:linear-gradient(90deg,#2a4ec8,#0D7A4E); transition:width .6s}
+.dash .pcap{display:flex; justify-content:space-between; font-size:11.5px; color:var(--ink-2); margin-top:6px}
+.dash .charts{display:grid; grid-template-columns:1fr 1fr; gap:14px}
+@media (max-width:900px){.dash .charts{grid-template-columns:1fr}}
+.chartbars{display:flex; align-items:flex-end; gap:8px; height:150px; margin-top:14px}
+.chartbars .cb{flex:1; display:flex; flex-direction:column; align-items:center; justify-content:flex-end; gap:5px; height:100%}
+.chartbars .cb .bar{width:100%; max-width:36px; border-radius:5px 5px 0 0; background:linear-gradient(180deg,#5878f7,#1F3FB5); min-height:2px; transition:height .5s}
+.chartbars .cb .bl{font-size:10px; color:var(--ink-3); white-space:nowrap}
+.chartbars .cb .bv{font-size:10px; font-weight:600; color:var(--ink-2)}
+.hbars{display:flex; flex-direction:column; gap:9px; margin-top:12px}
+.hbars .hb{display:grid; grid-template-columns:118px 1fr 52px; align-items:center; gap:10px; font-size:12px}
+.hbars .hb .ht{color:var(--ink-2); white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.hbars .hb .hm{height:12px; border-radius:6px; background:var(--surface-3); overflow:hidden}
+.hbars .hb .hm i{display:block; height:100%; border-radius:6px; background:var(--accent)}
+.hbars .hb .hv{font-family:"IBM Plex Mono",monospace; font-weight:600; color:var(--ink); text-align:right}
+.lbd{display:flex; flex-direction:column; gap:8px; margin-top:12px}
+.lbd .lrow{display:flex; align-items:center; gap:12px; padding:9px 12px; border:1px solid var(--line-2); border-radius:10px; background:var(--surface-2)}
+.lbd .lrank{font-family:Archivo,sans-serif; font-weight:700; font-size:15px; width:28px; text-align:center}
+.lbd .lname{font-weight:600; flex:1}
+.lbd .lcount{font-family:"IBM Plex Mono",monospace; font-weight:700; color:var(--accent)}
+
+/* ---------- confetti ---------- */
+.confetti-wrap{position:fixed; inset:0; pointer-events:none; z-index:9500; overflow:hidden}
+.confetti-wrap i{position:absolute; top:-14px; width:9px; height:14px; border-radius:2px; animation:confFall linear forwards}
+@keyframes confFall{0%{transform:translateY(-14px) rotate(0)} 100%{transform:translateY(106vh) rotate(600deg)}}
+@media (prefers-reduced-motion:reduce){.confetti-wrap{display:none}}
 .conn{flex:none; width:26px; align-self:center; height:1px; background:var(--line); position:relative}
 .conn::after{content:""; position:absolute; right:0; top:-3px; border-left:6px solid var(--line); border-top:3.5px solid transparent; border-bottom:3.5px solid transparent}
 .fork{display:flex; flex-direction:column; gap:6px; flex:1.15; position:relative; padding-left:12px}
@@ -1706,6 +1755,11 @@ table.kpitab tfoot td{font-weight:600; border-top:1px solid var(--line); border-
       </div>
     </div>
     <button class="linkbtn" id="kpiBtn">KPI</button>
+    <button class="linkbtn" id="dashBtn" hidden>Dashboard</button>
+    <div class="gswrap" id="gswrap" hidden>
+      <input id="gSearch" class="gsearch" type="search" placeholder="Search indents…" autocomplete="off" aria-label="Search indents">
+      <div id="gsRes" class="gsres" hidden></div>
+    </div>
     <button class="linkbtn" id="statusBtn" hidden>Quick status</button>
     <button class="linkbtn" id="pendBtn" hidden>Pending list</button>
     <button class="linkbtn" id="archBtn">Archive</button>
@@ -2135,7 +2189,7 @@ var TAT_DAYS = 7;
 var ROLES = [
   {id:"kabita",   name:"Kabita Das",   title:"Customer Relationship Manager",
      job:"raises indents, clears dispatch"},
-  {id:"amitabha", name:"Amitabha Dey", title:"Planning & Production Head",
+  {id:"amitabha", name:"Amitabha Dey", title:"Admin",
      job:"approves and releases material"},
   {id:"souvik",   name:"Souvik Hazra", title:"Assistant Planning Head",
      job:"assembly build"},
@@ -7665,14 +7719,198 @@ function renderKpi(){
 
 /* ============================ render ============================ */
 
+/* ============================ admin dashboard · search · gamification ============================ */
+
+var _dispatchedSeen = null;
+function totalDespatchedQty(){
+  var q = 0;
+  S.indents.forEach(function(ind){ if(!ind.archived && !isSample(ind)) ind.items.forEach(function(it){ q += n(it.sent); }); });
+  return q;
+}
+function celebrateIfDispatched(){
+  var q = totalDespatchedQty();
+  if(_dispatchedSeen !== null && q > _dispatchedSeen && isMaster()) confettiBurst();
+  _dispatchedSeen = q;
+}
+function confettiBurst(){
+  var wrap = document.createElement("div"); wrap.className = "confetti-wrap";
+  var cols = ["#1F3FB5","#0D7A4E","#C62828","#B45309","#6D4BD6","#2563EB","#ffd24a","#e84393"];
+  for(var i=0;i<100;i++){
+    var s = document.createElement("i");
+    s.style.left = (Math.random()*100) + "%";
+    s.style.background = cols[i % cols.length];
+    s.style.animationDelay = (Math.random()*0.5) + "s";
+    s.style.animationDuration = (1.8 + Math.random()*1.5) + "s";
+    s.style.width = (6 + Math.random()*6) + "px";
+    wrap.appendChild(s);
+  }
+  document.body.appendChild(wrap);
+  setTimeout(function(){ if(wrap.parentNode) wrap.remove(); }, 3800);
+}
+
+function monthlyDispatch(months){
+  var now = new Date(), buckets = [], idx = {};
+  for(var k=months-1;k>=0;k--){
+    var d = new Date(now.getFullYear(), now.getMonth()-k, 1);
+    var key = d.getFullYear() + "-" + ("0"+(d.getMonth()+1)).slice(-2);
+    idx[key] = buckets.length;
+    buckets.push({ key:key, label:d.toLocaleDateString(undefined,{month:"short"}), qty:0 });
+  }
+  S.indents.forEach(function(ind){
+    if(ind.archived || isSample(ind)) return;
+    var day = (ind.stage==="closed" ? (closedOn(ind) || updatedOf(ind)) : updatedOf(ind)) || "";
+    var mk = String(day).slice(0,7);
+    if(idx[mk] === undefined) return;
+    var s = 0; ind.items.forEach(function(it){ s += n(it.sent); });
+    buckets[idx[mk]].qty += s;
+  });
+  return buckets;
+}
+function leaderboard(){
+  var tally = {};
+  S.indents.forEach(function(ind){
+    if(isSample(ind)) return;
+    (ind.history||[]).forEach(function(h2){
+      var who = canonName(h2.who) || h2.who; if(!who) return;
+      tally[who] = (tally[who]||0) + 1;
+    });
+  });
+  return Object.keys(tally).map(function(k){ return { name:k, count:tally[k] }; })
+    .sort(function(a,b){ return b.count - a.count; }).slice(0, 6);
+}
+function loadTarget(cb){
+  if(S.monthTarget !== undefined){ cb(); return; }
+  if(!S.db){ S.monthTarget = 0; cb(); return; }
+  S.db.doc("config/targets").get().then(function(d){
+    S.monthTarget = (d && d.exists && d.data() && n(d.data().month)) || 0; cb();
+  }, function(){ S.monthTarget = 0; cb(); });
+}
+function saveTarget(v){
+  S.monthTarget = n(v);
+  if(S.db) S.db.doc("config/targets").set({ month:S.monthTarget }).then(function(){ toast("Target saved"); }, function(){ toast("Could not save target"); });
+}
+function svgBars(buckets){
+  var max = 1; buckets.forEach(function(b){ if(b.qty>max) max=b.qty; });
+  return '<div class="chartbars">' + buckets.map(function(b){
+    return '<div class="cb"><span class="bv">'+fmt(b.qty)+'</span>'+
+      '<div class="bar" style="height:'+Math.round(100*b.qty/max)+'%"></div>'+
+      '<span class="bl">'+h(b.label)+'</span></div>';
+  }).join("") + '</div>';
+}
+function hBars(rows, max){
+  max = max || 1;
+  return '<div class="hbars">' + rows.map(function(r){
+    return '<div class="hb"><span class="ht" title="'+h(r.t)+'">'+h(r.t)+'</span>'+
+      '<span class="hm"><i style="width:'+Math.round(100*r.v/max)+'%"></i></span>'+
+      '<span class="hv">'+fmt(r.v)+'</span></div>';
+  }).join("") + '</div>';
+}
+function renderDashboard(){
+  var box = el("detail");
+  loadTarget(function(){
+    var dAll = kpiData(null);
+    var mb = monthlyDispatch(6);
+    var sentMon = mb.length ? mb[mb.length-1].qty : 0;
+    var tgt = n(S.monthTarget);
+    var pctTgt = tgt>0 ? Math.min(100, Math.round(100*sentMon/tgt)) : 0;
+    var monName = new Date().toLocaleDateString(undefined,{ month:"long", year:"numeric" });
+    var topCust = dAll.rows.slice(0,5).map(function(c){ return { t:c.name, v:c.ordered }; });
+    var maxCust = topCust.length ? topCust[0].v : 1;
+    var lead = leaderboard();
+    var medals = ["\uD83E\uDD47","\uD83E\uDD48","\uD83E\uDD49"];
+
+    box.innerHTML =
+    '<div class="dash">'+
+      '<div class="card">'+
+        '<h3>\uD83C\uDFAF Monthly despatch target &mdash; '+h(monName)+'</h3>'+
+        '<div class="tgt-row"><span style="font-size:12px;color:var(--ink-2)">Target (qty):</span>'+
+          '<input id="dashTgt" type="number" min="0" value="'+(tgt||"")+'" placeholder="set target">'+
+          '<button class="btn sm pri" id="dashTgtSave">Save</button></div>'+
+        '<div class="pbar'+(tgt>0&&sentMon>=tgt?" done":"")+'"><i style="width:'+pctTgt+'%"></i></div>'+
+        '<div class="pcap"><span>'+fmt(sentMon)+' despatched'+(tgt>0?' of '+fmt(tgt):'')+'</span>'+
+          '<span>'+(tgt>0?(pctTgt+'%'+(sentMon>=tgt?' \u2014 target hit! \uD83C\uDF89':'')):'no target set')+'</span></div>'+
+        '<div class="score">'+
+          '<div class="s"><div class="lb2">Despatched (all time)</div><div class="vl">'+fmt(dAll.total.sent)+'</div></div>'+
+          '<div class="s"><div class="lb2">Open indents</div><div class="vl">'+dAll.open+'</div></div>'+
+          '<div class="s"><div class="lb2">Overdue</div><div class="vl" style="color:var(--crit)">'+dAll.overdue+'</div></div>'+
+          '<div class="s"><div class="lb2">On-time rate</div><div class="vl" style="color:var(--ok)">'+pct1(dAll.onTime, dAll.rated)+'%</div></div>'+
+        '</div>'+
+      '</div>'+
+      '<div class="charts">'+
+        '<div class="card"><h3>Despatched qty &mdash; last 6 months</h3>'+svgBars(mb)+'</div>'+
+        '<div class="card"><h3>Top customers by order</h3>'+(topCust.length?hBars(topCust, maxCust):'<div class="pcap">No data yet.</div>')+'</div>'+
+      '</div>'+
+      '<div class="card"><h3>\uD83C\uDFC6 Team leaderboard &mdash; actions logged</h3>'+
+        (lead.length? '<div class="lbd">'+lead.map(function(p,i){
+          return '<div class="lrow"><span class="lrank">'+(i<3?medals[i]:(i+1))+'</span>'+
+            '<span class="lname">'+h(p.name)+'</span><span class="lcount">'+fmt(p.count)+'</span></div>';
+        }).join("")+'</div>' : '<div class="pcap">No activity logged yet.</div>')+
+      '</div>'+
+    '</div>';
+
+    var ti = el("dashTgt"), tsv = el("dashTgtSave");
+    if(tsv) tsv.addEventListener("click", function(){ saveTarget(ti.value); renderDashboard(); });
+    if(ti) ti.addEventListener("keydown", function(e){ if(e.key==="Enter"){ saveTarget(ti.value); renderDashboard(); } });
+  });
+}
+
+/* ---- global search (admin) ---- */
+function searchIndents(q){
+  q = (q||"").trim().toLowerCase(); if(!q) return [];
+  var out = [];
+  S.indents.forEach(function(ind){
+    if(isSample(ind)) return;
+    var hay = (ind.no+" "+(ind.company||"")+" "+(ind.project||"")+" "+(ind.location||"")).toLowerCase();
+    var hit = hay.indexOf(q) >= 0;
+    if(!hit){ for(var i=0;i<ind.items.length;i++){ var it=ind.items[i]; if(((it.code||"")+" "+(it.desc||"")).toLowerCase().indexOf(q)>=0){ hit=true; break; } } }
+    if(hit) out.push(ind);
+  });
+  return out.slice(0, 20);
+}
+function renderSearchResults(){
+  var inp = el("gSearch"), res = el("gsRes"); if(!inp||!res) return;
+  if(!inp.value.trim()){ res.hidden = true; res.innerHTML = ""; return; }
+  var hits = searchIndents(inp.value);
+  if(!hits.length){ res.hidden = false; res.innerHTML = '<div class="gsempty">No indents match that.</div>'; return; }
+  res.innerHTML = hits.map(function(ind){
+    var m = STAGE_META[ind.stage] || {};
+    return '<button type="button" data-open="'+h(ind.id)+'"><span class="gsno">'+h(ind.no)+'</span> &middot; '+h(ind.company||"")+
+      '<div class="gsmeta">'+h(ind.project || (ind.items.length+" line"+(ind.items.length===1?"":"s")))+' &middot; '+h(m.label||ind.stage)+'</div></button>';
+  }).join("");
+  res.hidden = false;
+  var btns = res.querySelectorAll("[data-open]"), i;
+  for(i=0;i<btns.length;i++){ (function(b){ b.addEventListener("click", function(){ openFromSearch(b.getAttribute("data-open")); }); })(btns[i]); }
+}
+function openFromSearch(id){
+  S.view = "register"; S.showArchived = false; S.filter = null; S.sel = id;
+  if(el("dashBtn")) el("dashBtn").textContent = "Dashboard";
+  if(el("kpiBtn")) el("kpiBtn").textContent = "KPI";
+  el("gSearch").value = ""; el("gsRes").hidden = true;
+  render();
+  var card = document.querySelector('.icard[data-id="'+id+'"]');
+  if(card && card.scrollIntoView) card.scrollIntoView({ block:"nearest" });
+}
+
 function render(){
-  el("newBtn").hidden = !canRaise() || S.view === "kpi";
+  /* Dashboard + search are Admin-only; fall back if the seat changed. */
+  var adm = isMaster();
+  if(S.view === "dash" && !adm) S.view = "register";
+  if(el("dashBtn")){ el("dashBtn").hidden = !adm; if(!adm) el("dashBtn").textContent = "Dashboard"; }
+  if(el("gswrap")){ el("gswrap").hidden = !adm; if(!adm){ var gr=el("gsRes"); if(gr) gr.hidden = true; } }
+  celebrateIfDispatched();
+
+  el("newBtn").hidden = !canRaise() || S.view === "kpi" || S.view === "dash";
   /* Quick status is the customer-desk view; the pending list is the floor's.
      The master controller gets both. */
   el("statusBtn").hidden = !canQuickStatus();
   el("pendBtn").hidden   = canQuickStatus() && !isMaster();
   /* The live-Sheet sync is Amitabha's alone (master control). */
   el("syncSheetBtn").hidden = !isMaster();
+  if(S.view === "dash"){
+    el("sampleBar").hidden = true;
+    renderRail(); renderList(); renderDashboard();
+    return;
+  }
   if(S.view === "kpi"){
     el("sampleBar").hidden = true;
     renderRail(); renderList(); renderKpi();
@@ -8109,8 +8347,22 @@ el("kpiBtn").addEventListener("click", function(){
     S.kpiTo   = td;
   }
   el("kpiBtn").textContent = (S.view === "kpi") ? "Back to register" : "KPI";
+  if(el("dashBtn")) el("dashBtn").textContent = "Dashboard";
   render();
 });
+if(el("dashBtn")) el("dashBtn").addEventListener("click", function(){
+  S.view = (S.view === "dash") ? "register" : "dash";
+  el("dashBtn").textContent = (S.view === "dash") ? "Back to register" : "Dashboard";
+  if(el("kpiBtn")) el("kpiBtn").textContent = "KPI";
+  render();
+});
+if(el("gSearch")){
+  el("gSearch").addEventListener("input", renderSearchResults);
+  el("gSearch").addEventListener("focus", renderSearchResults);
+  document.addEventListener("click", function(e){
+    var w = el("gswrap"); if(w && !w.contains(e.target)){ var r = el("gsRes"); if(r) r.hidden = true; }
+  });
+}
 el("pendBtn").addEventListener("click", function(){
   renderPendingCount();
   el("pendModal").hidden = false;
