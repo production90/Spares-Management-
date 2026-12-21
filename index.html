@@ -2668,13 +2668,13 @@ var RAIL = [
   {key:"topack",    who:"Dipu Das",     name:"Ready to pack",
      match:function(i){ return readyToPack(i).length > 0; }},
   {key:"packing",   who:"Dipu Das",     name:"Packing",
-     match:function(i){ return consStatus(i)==="packing"; }},
+     match:function(i){ return i.stage!=="closed" && consStatus(i)==="packing"; }},
   {key:"oqc",       who:"Ranadeep",     name:"Pre-dispatch inspection",
-     match:function(i){ return consStatus(i)==="oqc"; }},
+     match:function(i){ return i.stage!=="closed" && consStatus(i)==="oqc"; }},
   {key:"rework",    who:"Dipu / Souvik", name:"Rejected — rework",
-     match:function(i){ return reworkLines(i).length > 0; }},
+     match:function(i){ return i.stage!=="closed" && reworkLines(i).length > 0; }},
   {key:"clearance", who:"Kabita",       name:"Dispatch clearance",
-     match:function(i){ return consStatus(i)==="clearance"; }},
+     match:function(i){ return i.stage!=="closed" && consStatus(i)==="clearance"; }},
   {key:"closed",    who:"—",            name:"Despatched",
      match:function(i){ return i.stage==="closed"; }}
 ];
@@ -2699,6 +2699,9 @@ function railQty(st, list){
 
 function renderRail(){
   var list = busView();
+  /* Honour the register's brand filter so the rail counts and the list below
+     always agree (otherwise a station can read 1 while the filtered list is empty). */
+  if(S.regBrand && S.regBrand !== "all") list = list.filter(function(i){ return coKey(i.company) === S.regBrand; });
   var out = "";
   /* The busiest in-progress stage (most qty waiting) gets a live "hotspot"
      marker — a friendly nudge to where the floor should push next. The final
