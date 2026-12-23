@@ -2518,6 +2518,8 @@ function backAction(ind, r){
   if(actingAs("dipu")){
     if(cs === "oqc")
       return {id:"back_oqc", label:"Step back: pull consignment "+cons(ind).n+" back from inspection"};
+    if(cs === "packing")
+      return {id:"back_pack", label:"Step back: un-pack consignment "+cons(ind).n+" — return the lines to store"};
     if(!cs && unpackedAtStore(ind).length)
       return {id:"back_issue", label:"Step back: un-issue "+unpackedAtStore(ind).length+" line(s)"};
     if(reworkLines(ind, "assembly").length)
@@ -6500,6 +6502,21 @@ function apply(ind, act){
       if(!cons(ind)) return;
       ind.cons.status = "packing";
       log(ind, "Stepped back — consignment "+cons(ind).n+" pulled back from inspection to packing");
+      break;
+    case "back_pack":
+      if(!cons(ind)) return;
+      var bp = consLines(ind);
+      if(!bp.length){ ind.cons = null; break; }
+      var bpN = cons(ind).n, bpq = 0;
+      bp.forEach(function(i){
+        bpq += packQty(i);
+        i.issued = readyQty(i) + packQty(i);
+        i.consQty = 0; i.cons = 0;
+        i.status = "at_store";
+      });
+      ind.cons = null;
+      log(ind, "Stepped back — consignment "+bpN+" un-packed, "+bp.length+" line(s), "+fmt(bpq)+
+        " qty returned to store");
       break;
     case "back_clear":
       if(!cons(ind)) return;
