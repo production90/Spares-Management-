@@ -6916,9 +6916,30 @@ function sampleErrCopy(code, fallback){
   }
 }
 
+/* A lenient per-line reader for OCR'd / free-form lists where columns don't
+   line up: each line is "[optional code] description … quantity [unit]". */
+function looseLines(text){
+  var out = [];
+  String(text||"").split("\n").forEach(function(raw){
+    var line = raw.replace(/\s+/g," ").trim();
+    if(line.length < 2 || isNoise(line)) return;
+    var m = line.match(/^(.*?)[\s:.\-|]*?(\d{1,6})(?:\s*(nos?|pcs?|sets?|kgs?|kg|units?|mtr?s?|ltrs?))?\s*$/i);
+    if(!m) return;
+    var desc = m[1].replace(/[\s:.\-|]+$/,"").trim();
+    var qty = parseInt(m[2], 10);
+    if(!desc || !qty || /^[\d.,\s-]*$/.test(desc)) return;
+    var code = "", rest = desc;
+    var cm = desc.match(/^([A-Za-z0-9][A-Za-z0-9\-\/]{3,})\s+(.{2,})$/);
+    if(cm && /\d/.test(cm[1]) && /[A-Za-z]/.test(cm[1])){ code = cm[1]; rest = cm[2]; }
+    out.push({ code:code, desc:rest || desc, req:qty, rate:0, uom:(m[3]||"Nos") });
+  });
+  return out;
+}
+
 function extractFromText(text, label){
   var slice = text.slice(0, 22000);
   var manual = mapColumns(slice);
+  if(!manual.length) manual = looseLines(slice);   /* OCR/free-form fallback */
   setStatus("", "Reading "+label+"…", true);
 
   ensureSample().then(function(s){
@@ -7003,9 +7024,30 @@ function ensureOCR(){
   });
   return _ocrLoading;
 }
+/* Small screenshots OCR poorly, so upscale to ~2000px wide first. */
+function upscaleForOCR(blob, targetW){
+  return new Promise(function(res){
+    var img = new Image();
+    img.onload = function(){
+      try{
+        var ow = img.naturalWidth || img.width, oh = img.naturalHeight || img.height;
+        var scale = Math.min(3, Math.max(1, (targetW||2000) / (ow||targetW)));
+        var w = Math.round(ow*scale), h = Math.round(oh*scale);
+        var c = document.createElement("canvas"); c.width = w; c.height = h;
+        var ctx = c.getContext("2d"); ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+        ctx.drawImage(img, 0, 0, w, h);
+        res(c);
+      } catch(e){ res(blob); }
+    };
+    img.onerror = function(){ res(blob); };
+    img.src = URL.createObjectURL(blob);
+  });
+}
 function ocrImage(blob){
   return ensureOCR().then(function(T){
-    return T.recognize(blob, "eng").then(function(r){ return (r && r.data && r.data.text) || ""; });
+    return upscaleForOCR(blob, 2000).then(function(src){
+      return T.recognize(src, "eng").then(function(r){ return (r && r.data && r.data.text) || ""; });
+    });
   });
 }
 
