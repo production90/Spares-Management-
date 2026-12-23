@@ -1296,6 +1296,13 @@ label.fld.wide{grid-column:1 / -1}
   padding-top:9px; border-top:1px solid var(--line-2);
 }
 .capline b{font-weight:600}
+.moreways{border:1px solid var(--line-2); border-radius:8px; padding:0 12px; background:var(--surface-2); margin-top:2px}
+.moreways > summary{cursor:pointer; padding:11px 2px; font-size:12.5px; font-weight:600; color:var(--ink-2); list-style:none; outline:none}
+.moreways > summary::-webkit-details-marker{display:none}
+.moreways > summary::before{content:"\25B8  "; color:var(--ink-3)}
+.moreways[open] > summary::before{content:"\25BE  "}
+.moreways textarea{margin:2px 0 10px}
+.moreways .inway-row{padding-bottom:12px; flex-wrap:wrap}
 .status{
   display:flex; align-items:center; gap:9px; padding:9px 12px; border-radius:var(--r);
   background:var(--accent-soft); color:var(--accent); font-size:12.5px; border:1px solid transparent;
@@ -1854,46 +1861,40 @@ table.kpitab tfoot td{font-weight:600; border-top:1px solid var(--line); border-
       </div>
 
       <div class="inways">
-        <div class="eyebrow">Add the requirement &mdash; use any one of these three</div>
+        <div class="eyebrow">Add the requirement &mdash; paste a screenshot or add a file. It is read automatically and fills the table below.</div>
 
         <div class="inway">
-          <div class="inway-h"><span class="inway-n">1</span><b>Type or paste the list as text</b></div>
-          <textarea id="fPaste" rows="3" placeholder="Paste rows from a mail, a sheet or a WhatsApp message — one material per line (code, description, qty, rate)"></textarea>
-          <div class="inway-row">
-            <button class="btn pri" id="pasteBtn">Read text</button>
-            <button class="btn" id="blankBtn">Start with a blank row</button>
+          <div class="inway-h"><span class="inway-n">1</span><b>Paste a screenshot</b></div>
+          <div class="pastepad" id="pastePad" tabindex="0" role="button" aria-label="Paste a screenshot">
+            <span class="pastepad-ic">Ctrl + V</span>
+            <div>Take a screenshot (Win: <b>Ctrl + Shift + S</b> or PrtScn &middot; Mac: <b>&#8984; + Shift + 4</b>), click here and press <b>Ctrl + V</b> (&#8984; + V on Mac) &mdash; it also works anywhere on this form. The screenshot is read on this device and the lines fill the table below automatically.</div>
+            <button class="btn pri" id="pasteShot">Paste screenshot</button>
           </div>
         </div>
 
         <div class="inway">
-          <div class="inway-h"><span class="inway-n">2</span><b>Add a PDF or image &mdash; or an Excel / CSV file</b></div>
+          <div class="inway-h"><span class="inway-n">2</span><b>Attach an image, PDF, or Excel / CSV</b></div>
           <div class="drop" id="drop">
-            <p>Drag a file here, or choose one &mdash; a PDF, a screenshot or photo, or an Excel/CSV list. The lines are read out of it automatically and fill the table below.</p>
+            <p>Drag a file here, or choose one &mdash; a photo or screenshot, a PDF, or an Excel / CSV list. The lines are read out of it automatically and fill the table below.</p>
             <div class="inway-row" style="justify-content:center">
-              <button class="btn pri" id="pickBtn">Choose PDF / image / file</button>
+              <button class="btn pri" id="pickBtn">Choose image / PDF / Excel</button>
             </div>
             <input type="file" id="file" hidden accept=".xlsx,.xlsm,.xls,.csv,.tsv,.ods,.pdf,.txt,.png,.jpg,.jpeg,.webp,.gif,.bmp,image/*,application/pdf">
-            <div class="fmts">.pdf &nbsp;.png &nbsp;.jpg &nbsp;.webp &nbsp;.xlsx &nbsp;.xls &nbsp;.csv &nbsp;.tsv &nbsp;.txt</div>
-            <div class="convert">
-              <b>A Word file, a Google Sheet, or a table in a mail?</b>
-              Save it as Excel or CSV, or print it to PDF, and add that. Or start from the blank template:
-              <div class="convrow">
-                <button class="btn sm" id="tplXlsx">Blank template .xlsx</button>
-                <button class="btn sm" id="tplCsv">Blank template .csv</button>
-              </div>
-            </div>
+            <div class="fmts">.png &nbsp;.jpg &nbsp;.webp &nbsp;.pdf &nbsp;.xlsx &nbsp;.xls &nbsp;.csv &nbsp;.tsv</div>
             <div class="capline" id="capline">Checking what this view can read&hellip;</div>
           </div>
         </div>
 
-        <div class="inway">
-          <div class="inway-h"><span class="inway-n">3</span><b>Paste a screenshot directly</b></div>
-          <div class="pastepad" id="pastePad" tabindex="0" role="button" aria-label="Paste a screenshot">
-            <span class="pastepad-ic">Ctrl + V</span>
-            <div>Take a screenshot (Win: <b>Ctrl + Shift + S</b> or PrtScn · Mac: <b>&#8984; + Shift + 4</b>), then click here and press <b>Ctrl + V</b> (&#8984; + V on Mac). It also works anywhere on this form. The screenshot is read on this device and the lines fill the table below automatically.</div>
-            <button class="btn pri" id="pasteShot">Paste screenshot</button>
+        <details class="moreways">
+          <summary>Other ways &mdash; type the list, or start from a blank template</summary>
+          <textarea id="fPaste" rows="3" placeholder="Paste rows from a mail, a sheet or a WhatsApp message — one material per line (description then qty)"></textarea>
+          <div class="inway-row">
+            <button class="btn" id="pasteBtn">Read text</button>
+            <button class="btn" id="blankBtn">Start with a blank row</button>
+            <button class="btn sm" id="tplXlsx">Blank template .xlsx</button>
+            <button class="btn sm" id="tplCsv">Blank template .csv</button>
           </div>
-        </div>
+        </details>
 
         <div class="attachbox">
           <div class="ab-head"><span class="eyebrow">Drawings &amp; photos &mdash; kept with the indent</span>
@@ -1912,10 +1913,10 @@ table.kpitab tfoot td{font-weight:600; border-top:1px solid var(--line); border-
         <div class="txhead"><span class="eyebrow">Type what the photo says</span>
           <span class="spacer"></span>
           <button class="btn sm" id="txClose">Hide</button></div>
-        <p class="txnote">This view cannot send pictures to Claude, so the photo cannot be read on its own.
-          Read it here and key the lines in below &mdash; one line each, roughly
+        <p class="txnote">If a screenshot could not be read cleanly (small or blurry text), key the lines
+          in here instead &mdash; one line each, roughly
           <span class="mono">description &nbsp;qty</span>, for example <span class="mono">Motor 43</span>.
-          Claude still sorts the codes, quantities and routes out of your typing, and you check
+          The app still sorts the codes, quantities and routes out of your typing, and you check
           every line before it goes in. The photo stays attached to the indent either way.</p>
         <div id="txShots"></div>
         <p class="txempty" id="txEmpty" hidden>No photo is attached to this indent yet.
