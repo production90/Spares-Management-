@@ -3640,6 +3640,7 @@ function buildBalanceIndent(mother, balLines){
     parentId: mother.id,
     company: mother.company || "",
     project: mother.project || "",
+    location: mother.location || "",   /* carry the site over to the follow-on */
     updated: isoDay(),
     due: mother.due || "",
     by: mother.by || personName("kabita"),
