@@ -7412,6 +7412,11 @@ function commit(stage){
   if(pics.length) ind.history.push({at:Date.now(), who:ind.by,
     what:"Attached "+pics.length+" drawing/photo"+(pics.length===1?"":"s")});
 
+  /* Close the window straight away — the save continues in the background and
+     the new indent appears from the optimistic local write. */
+  S.sel = ind.id;
+  closeIntake();
+  render();
   /* Only the request and progress are written at creation. The release
      document is owner-only and is empty for a new indent, so writing it here
      would be rejected for anyone but the Admin — and it isn't needed yet
@@ -7420,7 +7425,6 @@ function commit(stage){
     reqDoc(ind.id).set(reqBody(ind)),
     progDoc(ind.id).set(progBody(ind))
   ]).then(function(){
-    S.sel = ind.id; closeIntake();
     toast(stage==="draft" ? "Draft saved" : "Sent to "+personName("amitabha")+" for approval");
     if(!pics.length) return;
     var col = S.db.collection("photos/"+ind.id+"/files");
