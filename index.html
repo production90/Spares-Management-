@@ -7093,6 +7093,32 @@ function ocrImage(blob){
     });
   });
 }
+function ocrCanvas(canvas){
+  return ensureOCR().then(function(T){
+    return T.recognize(canvas, "eng").then(function(r){ return (r && r.data && r.data.text) || ""; });
+  });
+}
+/* Scanned / image-only PDFs: render each page and OCR it. */
+function ocrPDF(file){
+  if(typeof pdfjsLib === "undefined") return Promise.reject(new Error("no pdf reader"));
+  try{ pdfjsLib.GlobalWorkerOptions.workerSrc = "https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js"; }catch(e){}
+  return readArrayBuffer(file).then(function(buf){ return pdfjsLib.getDocument({data:buf}).promise; })
+    .then(function(pdf){
+      var pages = Math.min(pdf.numPages, 5), texts = [], chain = Promise.resolve();
+      for(var p=1;p<=pages;p++){ (function(pp){
+        chain = chain.then(function(){
+          return pdf.getPage(pp).then(function(pg){
+            var vp = pg.getViewport({ scale:2 });
+            var c = document.createElement("canvas"); c.width = vp.width; c.height = vp.height;
+            return pg.render({ canvasContext:c.getContext("2d"), viewport:vp }).promise.then(function(){
+              return ocrCanvas(c).then(function(t){ texts.push(t); });
+            });
+          });
+        });
+      })(p); }
+      return chain.then(function(){ return texts.join("\n"); });
+    });
+}
 
 function extractFromImage(file){
   return extractFromImages([file], file.name || "the screenshot", true);
@@ -7227,16 +7253,22 @@ function doSpreadsheet(file){
 
 function doPDF(file){
   setStatus("", "Opening "+file.name+"…", true);
-  return readPDF(file).then(function(t){
-    if(!t || t.trim().length < 20){
+  function viaOCR(reason){
+    setStatus("", (reason||"")+"Reading "+file.name+" with OCR…", true);
+    return ocrPDF(file).then(function(ot){
+      if(ot && ot.replace(/\s/g,"").length > 6) return extractFromText(ot, file.name);
       showReview([blankRow()]);
-      setStatus("err","That PDF has no selectable text, so it is probably a scan. Screenshot the table and drop the image instead.");
-      return;
-    }
+      setStatus("err","Couldn't read "+file.name+" even with OCR. Screenshot the table and paste it instead.");
+    }, function(){
+      showReview([blankRow()]);
+      setStatus("err","Couldn't read "+file.name+". Screenshot the table and paste it instead.");
+    });
+  }
+  return readPDF(file).then(function(t){
+    if(!t || t.trim().length < 20) return viaOCR("No selectable text — ");   /* scanned PDF */
     return extractFromText(t, file.name);
   }, function(){
-    showReview([blankRow()]);
-    setStatus("err","Could not read that PDF. Screenshot the table and drop the image instead.");
+    return viaOCR("");   /* reader failed — try OCR as a last resort */
   });
 }
 
@@ -8606,9 +8638,19 @@ el("pickBtn").addEventListener("click", function(){ el("file").click(); });
 function handleFiles(list){
   var files = Array.prototype.slice.call(list || []).filter(Boolean);
   if(!files.length) return;
-  S.mergeReview = true;
+  S.mergeReview = true;   /* each file's lines are appended into one indent */
   if(files.length > 1) setStatus("", "Reading "+files.length+" files and combining the lines…", true);
-  files.forEach(function(f){ handleFile(f); });
+  var i = 0;
+  (function next(){
+    if(i >= files.length){
+      if(files.length > 1){
+        var nL = (S.draft && S.draft.items ? S.draft.items.length : 0);
+        setStatus("done", "Read "+files.length+" files — "+nL+" line"+(nL===1?"":"s")+" combined. Check them below.");
+      }
+      return;
+    }
+    Promise.resolve(handleFile(files[i++])).catch(function(){}).then(function(){ next(); });
+  })();
 }
 el("file").addEventListener("change", function(){ handleFiles(this.files); this.value = ""; });
 if(el("reviewClear")) el("reviewClear").addEventListener("click", function(){ if(S.draft) S.draft.items = []; renderReview(); setStatus("", "Lines cleared. Add another screenshot or file."); });
