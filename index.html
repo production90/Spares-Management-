@@ -7374,10 +7374,14 @@ function commit(stage){
   if(!company){
     var badEl = (el("fCompanySel").value === "__other__") ? el("fCompany") : el("fCompanySel");
     badEl.classList.add("bad");
-    badEl.focus();
+    /* The company box sits at the top of the form; the Send button is at the
+       bottom, so scroll it back into view or the error is missed and the window
+       looks like it "won't close". */
+    try{ badEl.scrollIntoView({ behavior:"smooth", block:"center" }); }catch(e){}
+    setTimeout(function(){ try{ badEl.focus(); }catch(e){} }, 160);
     toast(el("fCompanySel").value === "__other__"
-      ? "Type the customer name, or pick one from the list."
-      : "Select a customer from the list before the indent can be saved.");
+      ? "Type the customer name at the top, then Send."
+      : "Pick a customer at the top of the form, then Send — it can't be saved without one.");
     return;
   }
   el("fCompany").classList.remove("bad");
