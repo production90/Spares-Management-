@@ -1879,7 +1879,7 @@ table.kpitab tfoot td{font-weight:600; border-top:1px solid var(--line); border-
             <div class="inway-row" style="justify-content:center">
               <button class="btn pri" id="pickBtn">Choose image / PDF / Excel</button>
             </div>
-            <input type="file" id="file" hidden accept=".xlsx,.xlsm,.xls,.csv,.tsv,.ods,.pdf,.txt,.png,.jpg,.jpeg,.webp,.gif,.bmp,image/*,application/pdf">
+            <input type="file" id="file" hidden multiple accept=".xlsx,.xlsm,.xls,.csv,.tsv,.ods,.pdf,.txt,.png,.jpg,.jpeg,.webp,.gif,.bmp,image/*,application/pdf">
             <div class="fmts">.png &nbsp;.jpg &nbsp;.webp &nbsp;.pdf &nbsp;.xlsx &nbsp;.xls &nbsp;.csv &nbsp;.tsv</div>
             <div class="capline" id="capline">Checking what this view can read&hellip;</div>
           </div>
@@ -1933,6 +1933,7 @@ table.kpitab tfoot td{font-weight:600; border-top:1px solid var(--line); border-
           <h2>Check the lines before they go in</h2>
           <span class="spacer"></span>
           <span class="eyebrow" id="reviewCount"></span>
+          <button class="btn sm" id="reviewClear" style="margin-left:10px">Clear lines</button>
         </div>
         <p style="margin:0 0 8px; font-size:11.5px; color:var(--ink-3)">
           Rate is optional and stays blank when the document has none. The route shown is only a suggestion,
@@ -6612,6 +6613,7 @@ function openIntake(){
     return;
   }
   S.draft = {items:[], files:[]};
+  S.mergeReview = true;   /* inputs accumulate so several POs build one indent */
   renderDraftFiles();
   var today = isoDay();
   fillCompanySelect();
@@ -7280,7 +7282,17 @@ function handleFile(file){
 /* --- review table --- */
 function showReview(items){
   if(!S.draft) S.draft = {items:[]};
-  S.draft.items = items;
+  var incoming = items || [];
+  function real(a){ return (a||[]).filter(function(it){ return (it.desc && String(it.desc).trim()) || (it.code && String(it.code).trim()) || n(it.req) > 0; }); }
+  if(S.mergeReview){
+    /* Accumulate lines so several POs / files for one company build one indent.
+       Runs atomically per call, so concurrent file reads can't lose each other. */
+    var cur = real(S.draft.items), add = real(incoming);
+    if(add.length) S.draft.items = cur.concat(add);
+    else if(!cur.length) S.draft.items = incoming;   /* keep a blank row only when empty */
+  } else {
+    S.draft.items = incoming;
+  }
   el("reviewWrap").hidden = false;
   renderReview();
 }
@@ -8589,11 +8601,21 @@ el("tplCsv").addEventListener("click", function(){
 el("dismissSample").addEventListener("click", function(){ S.hideSample = true; render(); });
 
 el("pickBtn").addEventListener("click", function(){ el("file").click(); });
-el("file").addEventListener("change", function(){ if(this.files[0]) handleFile(this.files[0]); });
+/* Read one or many files; several POs for the same company accumulate into one
+   indent (each file's lines are appended to the table). */
+function handleFiles(list){
+  var files = Array.prototype.slice.call(list || []).filter(Boolean);
+  if(!files.length) return;
+  S.mergeReview = true;
+  if(files.length > 1) setStatus("", "Reading "+files.length+" files and combining the lines…", true);
+  files.forEach(function(f){ handleFile(f); });
+}
+el("file").addEventListener("change", function(){ handleFiles(this.files); this.value = ""; });
+if(el("reviewClear")) el("reviewClear").addEventListener("click", function(){ if(S.draft) S.draft.items = []; renderReview(); setStatus("", "Lines cleared. Add another screenshot or file."); });
 var drop = el("drop");
 ["dragenter","dragover"].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.add("over"); }); });
 ["dragleave","drop"].forEach(function(ev){ drop.addEventListener(ev, function(e){ e.preventDefault(); drop.classList.remove("over"); }); });
-drop.addEventListener("drop", function(e){ var f = e.dataTransfer && e.dataTransfer.files[0]; if(f) handleFile(f); });
+drop.addEventListener("drop", function(e){ handleFiles(e.dataTransfer && e.dataTransfer.files); });
 
 /* Paste a screenshot straight into the open intake. Ctrl/Cmd+V anywhere on the
    form drops the clipboard image into the same reader the file drop uses, so the
