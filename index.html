@@ -3092,9 +3092,14 @@ function renderDetail(){
   S.sel = ind.id;
   var m = STAGE_META[ind.stage] || STAGE_META.draft;
   var canEditQty = (actingAs("dipu") && ind.stage==="open" && !isSample(ind) && canEdit());
-  /* Route is the approver's call alone. Kabita only uploads the requirement. */
-  var canEditRoute = !isSample(ind) && ind.stage!=="dispatched" && S.role==="amitabha" && isOwner();
+  /* Kabita and Amitabha both set the route (assembly / direct). */
+  var canEditRoute = !isSample(ind) && ind.stage!=="dispatched" && canEdit() &&
+                     (S.role==="kabita" || S.role==="amitabha");
   var canDelete = !isSample(ind) && canEdit() && (S.role==="kabita" || S.role==="amitabha");
+  /* Kabita / Amitabha can correct the ordered quantity before the indent is
+     closed, on lines where nothing has been despatched yet. */
+  var canEditReq = !isSample(ind) && ind.stage!=="closed" && canEdit() &&
+                   (S.role==="kabita" || S.role==="amitabha");
   /* Rate and amount show on every indent. When the source document carried
      no rate, planning fills it in here. */
   var canEditRate = !isSample(ind) && ind.stage!=="closed" && canEdit() &&
@@ -3123,7 +3128,10 @@ function renderDetail(){
             '" maxlength="80" data-illus="'+idx+'" aria-label="Illustration for '+h(it.code||it.desc)+'">'
           : (it.illus ? h(it.illus) : '<span style="color:var(--ink-3)">—</span>'))+'</td>'+
       '<td>'+h(it.uom||"Nos")+'</td>'+
-      '<td class="num">'+fmt(it.req)+'</td>'+
+      '<td class="num">'+((canEditReq && sentOf(it)===0 && relOf(it)===0)
+          ? '<input class="qtyin" style="width:74px;text-align:right" type="number" min="0" step="any" value="'+
+            n(it.req)+'" data-req="'+idx+'" aria-label="Ordered quantity for '+h(it.code||it.desc)+'">'
+          : fmt(it.req))+'</td>'+
       '<td class="num">'+(relOf(it)?fmt(relOf(it)):"—")+'</td>'+
       '<td class="num">'+(canEditRate
           ? '<input class="qtyin" style="width:86px" type="number" min="0" step="any" placeholder="—" value="'+
@@ -8322,6 +8330,19 @@ el("detail").addEventListener("change", function(e){
     log(ind, "Route changed to "+(ri.route==="assembly"
       ? "assembly ("+personName("souvik")+")" : "direct ("+personName("dipu")+")")+
       " — "+(ri.code || ri.desc));
+    persist(ind, "req"); render();
+    return;
+  }
+
+  var rq = e.target.closest("[data-req]");
+  if(rq){
+    var qi = ind.items[parseInt(rq.dataset.req,10)]; if(!qi) return;
+    if(sentOf(qi)!==0 || relOf(qi)!==0) return;   /* can't change once in motion */
+    var newReq = Math.max(0, cleanNum(rq.value));
+    if(newReq === n(qi.req)) return;
+    var oldReq = n(qi.req);
+    qi.req = newReq;
+    log(ind, "Ordered quantity changed "+fmt(oldReq)+" → "+fmt(newReq)+" for "+(qi.code || qi.desc));
     persist(ind, "req"); render();
     return;
   }
