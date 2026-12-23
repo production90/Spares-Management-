@@ -2662,7 +2662,7 @@ var RAIL = [
   {key:"draft",     who:"Kabita",       name:"Indent raised",
      match:function(i){ return i.stage==="draft" || i.stage==="returned"; }},
   {key:"approval",  who:"Amitabha Dey", name:"Approval / release",
-     match:function(i){ return i.stage!=="draft" && i.stage!=="closed" && awaitingLines(i).length > 0; }},
+     match:function(i){ return i.stage!=="draft" && i.stage!=="returned" && i.stage!=="closed" && awaitingLines(i).length > 0; }},
   {key:"assembly",  who:"Souvik",       name:"Assembly build", fork:true,
      match:function(i){ return buildableAssy(i).length > 0; }},
   {key:"store",     who:"Dipu Das",     name:"Store issue / receipt", fork:true,
@@ -3160,7 +3160,7 @@ function renderDetail(){
       '<span class="pill '+m.pill+'">'+m.label+'</span>'+tatPill(ind)+
       (cons(ind) ? '<span class="pill '+CONS_META[cons(ind).status].pill+'">Consignment '+cons(ind).n+
          ' &middot; '+CONS_META[cons(ind).status].label+'</span>' : "")+
-      (indentAwaiting(ind) ? '<span class="pill amber">'+fmt(indentAwaiting(ind))+' qty awaiting approval</span>' : "")+
+      (indentAwaiting(ind) ? '<span class="pill amber">'+fmt(indentAwaiting(ind))+' qty '+(ind.stage==="returned"||ind.stage==="draft" ? "to re-send for approval" : "awaiting approval")+'</span>' : "")+
       (shipmentCount(ind) ? '<span class="pill green">'+shipmentCount(ind)+' consignment'+(shipmentCount(ind)===1?"":"s")+' out</span>' : "")+
       '</div>'+
     '<div class="sub2">'+h(ind.project||"No project or machine noted")+'</div>'+
