@@ -6917,6 +6917,43 @@ function sampleErrCopy(code, fallback){
   }
 }
 
+/* Trim a wrapped description down to the material name, dropping trailing
+   tokens like HSN codes, VS1INLEDV, GST, units and percentages. */
+function cleanDesc(s){
+  s = String(s||"").replace(/\s+/g," ").trim();
+  var words = s.split(" "), keep = [];
+  for(var i=0;i<words.length;i++){
+    var w = words[i];
+    if(/\d/.test(w) || /[:%\/]/.test(w) || /^(HSN|IN|LEDV|GST|PCE|PCS|PIECE|INR|EA|NOS?|UOM)$/i.test(w)) break;
+    keep.push(w);
+  }
+  return keep.join(" ").replace(/[-,\s]+$/,"").trim();
+}
+/* Structured purchase-order / SAP item blocks: a header line carries the
+   material code and the order qty, and the material name is on the next line.
+     10  AD1284700GF  7  Piece  595.94 ...
+         SPARE TURBOJET MOTOR VS1 IN LEDV HSN: 84145190            */
+function blockParse(text){
+  var lines = String(text||"").split("\n").map(function(l){ return l.replace(/\s+/g," ").trim(); });
+  var out = [];
+  for(var i=0;i<lines.length;i++){
+    var ln = lines[i]; if(!ln) continue;
+    var m = ln.match(/^(?:\d{1,4}\s+)?([A-Z][A-Z0-9]{4,}[A-Z0-9])\s+(\d{1,5})\b/);
+    if(!m) continue;
+    var code = m[1]; if(!/\d/.test(code)) continue;      /* a real code, not a word */
+    var qty = parseInt(m[2], 10); if(!qty) continue;
+    var desc = "";
+    for(var j=i+1;j<Math.min(i+4, lines.length);j++){
+      var nx = lines[j]; if(!nx) continue;
+      if(/^(IN:|HSN|Purchase Requisition|Item total|Integrated|Net|Gross|\d)/i.test(nx)){ if(desc) break; else continue; }
+      desc = nx; break;
+    }
+    desc = cleanDesc(desc);
+    if(desc) out.push({ code:code, desc:desc, req:qty, rate:0, uom:"Nos" });
+  }
+  return out;
+}
+
 /* A lenient per-line reader for OCR'd / free-form lists where columns don't
    line up: each line is "[optional code] description … quantity [unit]". */
 function looseLines(text){
@@ -6939,8 +6976,11 @@ function looseLines(text){
 
 function extractFromText(text, label){
   var slice = text.slice(0, 22000);
-  var manual = mapColumns(slice);
-  if(!manual.length) manual = looseLines(slice);   /* OCR/free-form fallback */
+  /* Try structured PO/SAP item blocks first, then delimited tables, then a
+     lenient per-line read — whichever finds the lines. */
+  var manual = blockParse(slice);
+  if(!manual.length) manual = mapColumns(slice);
+  if(!manual.length) manual = looseLines(slice);
   setStatus("", "Reading "+label+"…", true);
 
   ensureSample().then(function(s){
