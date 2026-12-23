@@ -1868,7 +1868,7 @@ table.kpitab tfoot td{font-weight:600; border-top:1px solid var(--line); border-
         <div class="inway">
           <div class="inway-h"><span class="inway-n">2</span><b>Add a PDF or image &mdash; or an Excel / CSV file</b></div>
           <div class="drop" id="drop">
-            <p>Drag a file here, or choose one &mdash; a PDF, a screenshot or photo, or an Excel/CSV list. Claude reads the lines out of it.</p>
+            <p>Drag a file here, or choose one &mdash; a PDF, a screenshot or photo, or an Excel/CSV list. The lines are read out of it automatically and fill the table below.</p>
             <div class="inway-row" style="justify-content:center">
               <button class="btn pri" id="pickBtn">Choose PDF / image / file</button>
             </div>
@@ -1890,7 +1890,7 @@ table.kpitab tfoot td{font-weight:600; border-top:1px solid var(--line); border-
           <div class="inway-h"><span class="inway-n">3</span><b>Paste a screenshot directly</b></div>
           <div class="pastepad" id="pastePad" tabindex="0" role="button" aria-label="Paste a screenshot">
             <span class="pastepad-ic">Ctrl + V</span>
-            <div>Take a screenshot, then click here and press <b>Ctrl + V</b> (&#8984; + V on Mac). It also works anywhere on this form. Claude reads the lines automatically.</div>
+            <div>Take a screenshot (Win: <b>Ctrl + Shift + S</b> or PrtScn · Mac: <b>&#8984; + Shift + 4</b>), then click here and press <b>Ctrl + V</b> (&#8984; + V on Mac). It also works anywhere on this form. The screenshot is read on this device and the lines fill the table below automatically.</div>
             <button class="btn pri" id="pasteShot">Paste screenshot</button>
           </div>
         </div>
@@ -6988,6 +6988,27 @@ function closeTranscribe(){
   var box = el("transcribe"); if(box) box.hidden = true;
 }
 
+/* On-device OCR (Tesseract.js, loaded on first use) so a pasted/dropped
+   screenshot can be read without any AI runtime or server. */
+var _ocrLoading = null;
+function ensureOCR(){
+  if(window.Tesseract) return Promise.resolve(window.Tesseract);
+  if(_ocrLoading) return _ocrLoading;
+  _ocrLoading = new Promise(function(res, rej){
+    var s = document.createElement("script");
+    s.src = "https://cdnjs.cloudflare.com/ajax/libs/tesseract.js/5.1.1/tesseract.min.js";
+    s.onload = function(){ window.Tesseract ? res(window.Tesseract) : rej(new Error("no tesseract")); };
+    s.onerror = function(){ _ocrLoading = null; rej(new Error("load failed")); };
+    document.head.appendChild(s);
+  });
+  return _ocrLoading;
+}
+function ocrImage(blob){
+  return ensureOCR().then(function(T){
+    return T.recognize(blob, "eng").then(function(r){ return (r && r.data && r.data.text) || ""; });
+  });
+}
+
 function extractFromImage(file){
   return extractFromImages([file], file.name || "the screenshot", true);
 }
@@ -7000,8 +7021,26 @@ function extractFromImages(blobs, label, attachOnFallback){
 
   ensureSample().then(function(s){
     if(!s){
-      showReview([blankRow()]);
-      setStatus("err","Claude is not available in this view, so a screenshot cannot be read. Export the list to Excel or CSV and drop that instead, or paste it as text.");
+      /* No AI runtime (self-hosted): read the screenshot on-device with
+         Tesseract OCR, then run the recovered text through the same column
+         reader so the lines fill the table below. Keep the image attached. */
+      if(attachOnFallback && blobs.length){
+        if(!S.draft) S.draft = {items:[]};
+        if(!S.draft.files) S.draft.files = [];
+        packMany(blobs).then(function(packed){ if(packed && packed.length){ S.draft.files = S.draft.files.concat(packed); renderDraftFiles(); } }, function(){});
+      }
+      setStatus("", "Reading "+label+" on this device… (the first read downloads the text-reader, ~a few seconds)", true);
+      ocrImage(file).then(function(text){
+        if(text && text.replace(/\s/g,"").length > 6){
+          extractFromText(text, label);           /* fills the table from OCR text */
+        } else {
+          openTranscribe();
+          setStatus("err","Couldn't read clear text from that screenshot. Type the lines below, or drop an Excel/CSV/PDF instead.");
+        }
+      }, function(){
+        openTranscribe();
+        setStatus("err","The on-device reader could not load. Type the lines below, or drop an Excel/CSV/PDF instead.");
+      });
       return;
     }
     return imageLimits(s).then(function(lim){
@@ -8584,7 +8623,9 @@ function probeReader(){
   }
   ensureSample().then(function(s){
     if(!s){
-      setCapLine("<b>Screenshot reading is unavailable for this account or view.</b> "+NO_AI, "err");
+      /* Self-hosted: screenshots are read here with built-in OCR. */
+      S.canImage = true; S.imgKnown = true; renderDraftFiles();
+      setCapLine("<b>Screenshot reading works on this device.</b> Paste or drop a screenshot and it is read right here with built-in OCR, then the lines fill the table below — no account needed. Excel, CSV and text-PDFs also work.", "ok");
       return;
     }
     return imageLimits(s).then(function(lim){
