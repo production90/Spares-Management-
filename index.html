@@ -311,8 +311,39 @@
       el("smsPass").addEventListener("keydown", function(e){ if(e.key === "Enter") doLogin(); });
       el("smsEmail").addEventListener("keydown", function(e){ if(e.key === "Enter") el("smsPass").focus(); });
       el("smsForgot").addEventListener("click", function(){
-        el("smsMsg").style.color = "#5a6472";
-        el("smsMsg").textContent = "Ask Amitabha (owner) to reset your password from Account › Manage users.";
+        if(el("smsCpWrap")){ el("smsCpWrap").remove(); return; }   /* toggle */
+        var wrap = document.createElement("div");
+        wrap.id = "smsCpWrap";
+        wrap.style.cssText = "margin-top:12px;display:grid;gap:8px;text-align:left";
+        wrap.innerHTML =
+          '<div style="font-size:12px;color:#5a6472">Change your password — enter your current one and a new one.</div>'+
+          '<input id="cpEmail" placeholder="Your email" autocomplete="username" value="'+esc(el("smsEmail").value||"")+'">'+
+          '<input id="cpCur" type="password" placeholder="Current password" autocomplete="current-password">'+
+          '<input id="cpNew" type="password" placeholder="New password (min 4 characters)" autocomplete="new-password">'+
+          '<button id="cpGo" style="width:100%;padding:11px;border:0;border-radius:9px;background:linear-gradient(180deg,#2a4ec8,#1F3FB5);color:#fff;font-weight:600;cursor:pointer">Update password</button>'+
+          '<div class="msg" id="cpMsg" style="text-align:left"></div>'+
+          '<div style="font-size:11px;color:#9aa3b0">Forgot it completely? Ask the Admin (owner) to reset it from Account \u203A Manage users.</div>';
+        el("smsForgot").parentNode.insertBefore(wrap, el("smsForgot").nextSibling);
+        setTimeout(function(){ try{ el("cpCur").focus(); }catch(e){} }, 40);
+        el("cpGo").addEventListener("click", function(){
+          var em = (el("cpEmail").value||"").trim(), cur = el("cpCur").value||"", nw = el("cpNew").value||"";
+          var m = el("cpMsg");
+          if(!em || !cur || !nw){ m.style.color="#AF2318"; m.textContent="Fill in all three fields."; return; }
+          if(nw.length < 4){ m.style.color="#AF2318"; m.textContent="New password must be at least 4 characters."; return; }
+          el("cpGo").disabled = true; m.style.color="#5a6472"; m.textContent="Updating\u2026";
+          api({ action:"login", email:em, password:cur }).then(function(o){
+            return api({ action:"setPassword", token:o.token, email:em, password:nw });
+          }).then(function(){
+            m.style.color="#1b7a43"; m.textContent="Password changed. Sign in with your new password.";
+            el("cpGo").disabled = false; el("smsEmail").value = em; el("smsPass").value = "";
+            el("cpCur").value = ""; el("cpNew").value = "";
+            setTimeout(function(){ if(el("smsCpWrap")) el("smsCpWrap").remove(); try{ el("smsPass").focus(); }catch(e){} }, 2200);
+          }, function(e){
+            el("cpGo").disabled = false; m.style.color="#AF2318";
+            m.textContent = (e && e.message) ? e.message : "Could not change the password.";
+          });
+        });
+        el("cpNew").addEventListener("keydown", function(e){ if(e.key === "Enter") el("cpGo").click(); });
       });
       var pw = el("prevWrap");
       if(pw){
